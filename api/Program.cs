@@ -53,8 +53,9 @@ using (var providerLoggerFactory = LoggerFactory.Create(b => b.AddConsole()))
 
 if (useSerpApi)
 {
-    // SerpApi aylık kota sayacı (Flights:MonthlyLimit, varsayılan 200) ve simüle yedek.
+    // Zincir: önbellek (Flights:CacheHours, varsayılan 24) → aylık kota (Flights:MonthlyLimit, varsayılan 200) → SerpApi → simüle yedek.
     var monthlyLimit = Math.Max(0, builder.Configuration.GetValue<int?>("Flights:MonthlyLimit") ?? 200);
+    var cacheHours = Math.Max(0, builder.Configuration.GetValue<double?>("Flights:CacheHours") ?? 24);
 
     builder.Services.AddSingleton(new SerpApiOptions(builder.Configuration["SerpApi:Key"]!.Trim()));
     builder.Services.AddHttpClient<SerpApiPriceProvider>(client =>
@@ -65,10 +66,15 @@ if (useSerpApi)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<SimulatedPriceProvider>();
     builder.Services.AddScoped<IApiUsageService, ApiUsageService>();
+    builder.Services.AddScoped<ISearchCacheService>(sp => new SearchCacheService(
+        sp.GetRequiredService<AppDbContext>(),
+        sp.GetRequiredService<TimeProvider>(),
+        TimeSpan.FromHours(cacheHours)));
     builder.Services.AddScoped<IFlightPriceProvider>(sp => new FallbackPriceProvider(
         sp.GetRequiredService<SerpApiPriceProvider>(),
         sp.GetRequiredService<SimulatedPriceProvider>(),
         sp.GetRequiredService<IApiUsageService>(),
+        sp.GetRequiredService<ISearchCacheService>(),
         monthlyLimit,
         sp.GetRequiredService<ILogger<FallbackPriceProvider>>()));
 }
