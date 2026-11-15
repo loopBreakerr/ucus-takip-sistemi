@@ -8,30 +8,23 @@ class FlightCard extends StatelessWidget {
     required this.flight,
     required this.from,
     required this.to,
+    required this.onDetails,
   });
 
   final FlightOffer flight;
   final String from;
   final String to;
-
-  String _time(DateTime time) =>
-      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  final VoidCallback onDetails;
 
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final hours = flight.durationMinutes ~/ 60;
-    final minutes = flight.durationMinutes % 60;
-    final duration = [
-      if (hours > 0) '$hours sa',
-      if (minutes > 0 || hours == 0) '$minutes dk',
-    ].join(' ');
-    final departureDay = DateTime(
+    final departureDay = DateTime.utc(
       flight.departureTime.year,
       flight.departureTime.month,
       flight.departureTime.day,
     );
-    final arrivalDay = DateTime(
+    final arrivalDay = DateTime.utc(
       flight.arrivalTime.year,
       flight.arrivalTime.month,
       flight.arrivalTime.day,
@@ -94,7 +87,7 @@ class FlightCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _airport(from, _time(flight.departureTime), false),
+                child: _airport(from, displayTime(flight.departureTime), false),
               ),
               Expanded(
                 child: Column(
@@ -102,7 +95,7 @@ class FlightCard extends StatelessWidget {
                     Icon(Icons.east_rounded, color: primary),
                     const SizedBox(height: 6),
                     Text(
-                      duration,
+                      flight.displayDuration,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 12,
@@ -115,7 +108,7 @@ class FlightCard extends StatelessWidget {
               Expanded(
                 child: _airport(
                   to,
-                  '${_time(flight.arrivalTime)}${dayOffset > 0 ? ' (+$dayOffset)' : ''}',
+                  '${displayTime(flight.arrivalTime)}${dayOffset > 0 ? ' (+$dayOffset)' : ''}',
                   true,
                 ),
               ),
@@ -135,7 +128,7 @@ class FlightCard extends StatelessWidget {
                 style: TextStyle(fontSize: 13, color: Color(0xFF596474)),
               ),
               Text(
-                '${flight.price.toStringAsFixed(flight.price == flight.price.roundToDouble() ? 0 : 2)} ${flight.currency}',
+                flight.displayPrice,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -143,6 +136,15 @@ class FlightCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onDetails,
+              icon: const Icon(Icons.arrow_forward_rounded),
+              iconAlignment: IconAlignment.end,
+              label: const Text('Sefer detayını gör'),
+            ),
           ),
         ],
       ),

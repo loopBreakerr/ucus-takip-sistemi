@@ -4,6 +4,7 @@ import '../models/flight_search_response.dart';
 import '../services/flight_api_client.dart';
 import '../widgets/flight_card.dart';
 import 'account_screen.dart';
+import 'flight_details_screen.dart';
 
 class FlightsScreen extends StatefulWidget {
   const FlightsScreen({super.key, this.api});
@@ -364,6 +365,16 @@ class _FlightsScreenState extends State<FlightsScreen> {
                         flight: result.flights[index],
                         from: result.from,
                         to: result.to,
+                        onDetails: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => FlightDetailsScreen(
+                              flight: result.flights[index],
+                              from: result.from,
+                              to: result.to,
+                              sourceLabel: sourceLabel,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

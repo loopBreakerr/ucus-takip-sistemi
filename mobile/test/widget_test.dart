@@ -19,7 +19,7 @@ void main() {
   }
 
   testWidgets(
-    'Loads API results, marks simulation and next-day arrival on a narrow screen',
+    'Opens flight details and returns to results on a narrow screen',
     (tester) async {
       tester.view.physicalSize = const Size(320, 800);
       tester.view.devicePixelRatio = 1;
@@ -56,6 +56,26 @@ void main() {
       expect(find.text('Simüle'), findsOneWidget);
       expect(find.text('250.50 USD'), findsOneWidget);
       expect(find.text('02:20 (+1)'), findsOneWidget);
+
+      final detailsButton = find.text('Sefer detayını gör');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(detailsButton);
+      await tester.pumpAndSettle();
+      await tester.tap(detailsButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Sefer detayı'), findsOneWidget);
+      expect(find.text('TK 1983'), findsOneWidget);
+      expect(find.text('Türk Hava Yolları'), findsOneWidget);
+      expect(find.text('Simüle veri'), findsOneWidget);
+      expect(find.text('15.12.2026 · 23:30'), findsOneWidget);
+      expect(find.text('16.12.2026 · 02:20'), findsOneWidget);
+      expect(find.text('2 sa 50 dk'), findsOneWidget);
+      expect(find.text('250.50 USD'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(detailsButton, findsOneWidget);
+      expect(calls, 1);
       expect(tester.takeException(), isNull);
     },
   );

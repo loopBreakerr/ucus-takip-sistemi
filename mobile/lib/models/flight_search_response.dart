@@ -4,6 +4,9 @@ String apiDate(DateTime date) =>
 String displayDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
 
+String displayTime(DateTime time) =>
+    '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
 class FlightOffer {
   const FlightOffer({
     required this.flightNumber,
@@ -35,6 +38,20 @@ class FlightOffer {
   final double price;
   final String currency;
   final bool isSimulated;
+
+  String get displayDuration {
+    final hours = durationMinutes ~/ 60;
+    final minutes = durationMinutes % 60;
+    return [
+      if (hours > 0) '$hours sa',
+      if (minutes > 0 || hours == 0) '$minutes dk',
+    ].join(' ');
+  }
+
+  String get displayPrice {
+    final decimals = price == price.roundToDouble() ? 0 : 2;
+    return '${price.toStringAsFixed(decimals)} $currency';
+  }
 }
 
 class FlightSearchResponse {
