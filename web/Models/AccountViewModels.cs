@@ -42,3 +42,13 @@ public class AdminUserRow
     public string Email { get; set; } = string.Empty;
     public string Roles { get; set; } = string.Empty;
 }
+
+public class AdminUsersViewModel
+{
+    public List<AdminUserRow> Users { get; set; } = new();
+    public string? UsersError { get; set; }
+
+    /// <summary>Bu ayki SerpApi isteği sayısı; veritabanı okunamazsa null.</summary>
+    public int? SerpApiUsage { get; set; }
+    public int SerpApiLimit { get; set; }
+}
