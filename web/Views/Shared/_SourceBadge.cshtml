@@ -1,0 +1,14 @@
+@* Model: API cevabındaki source değeri (serpapi | cache | simulated). Bilinmiyorsa hiçbir şey göstermez. *@
+@model string?
+@switch (Model)
+{
+    case FlightFormat.SourceSerpApi:
+        <span class="badge text-bg-success">Gerçek veri</span>
+        break;
+    case FlightFormat.SourceCache:
+        <span class="badge text-bg-primary">Gerçek veri (önbellekten)</span>
+        break;
+    case FlightFormat.SourceSimulated:
+        <span class="badge text-bg-warning">Simüle veri</span>
+        break;
+}

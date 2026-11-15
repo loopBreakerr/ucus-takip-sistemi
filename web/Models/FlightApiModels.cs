@@ -5,7 +5,7 @@ public record FlightApiResponse(
     string From,
     string To,
     DateOnly Date,
-    string Source,
+    string? Source,
     List<FlightOfferDto> Flights);
 
 public record FlightOfferDto(

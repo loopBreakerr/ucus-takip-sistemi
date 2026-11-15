@@ -1,0 +1,68 @@
+@model FlightDetailsViewModel
+@{
+    ViewData["Title"] = "Sefer Detayı";
+}
+
+<h1 class="h3 mb-4">Sefer Detayı</h1>
+
+@if (Model.Flight is { } flight)
+{
+    var nextDay = flight.ArrivalTime.Date > flight.DepartureTime.Date;
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                    <h2 class="h4 mb-1">@flight.FlightNumber</h2>
+                    <div class="text-muted">@flight.Airline</div>
+                </div>
+                <partial name="_SourceBadge" model="@(Model.Source ?? "")" />
+            </div>
+
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Güzergâh</dt>
+                <dd class="col-sm-8">@Model.From → @Model.To</dd>
+
+                <dt class="col-sm-4">Tarih</dt>
+                <dd class="col-sm-8">@Model.Date.ToString("dd.MM.yyyy")</dd>
+
+                <dt class="col-sm-4">Kalkış saati</dt>
+                <dd class="col-sm-8">@flight.DepartureTime.ToString("HH:mm")</dd>
+
+                <dt class="col-sm-4">Varış saati</dt>
+                <dd class="col-sm-8">
+                    @flight.ArrivalTime.ToString("HH:mm")
+                    @if (nextDay)
+                    {
+                        <sup class="text-muted">+1</sup>
+                    }
+                </dd>
+
+                <dt class="col-sm-4">Süre</dt>
+                <dd class="col-sm-8">@FlightFormat.Duration(flight.DurationMinutes)</dd>
+
+                <dt class="col-sm-4">Fiyat</dt>
+                <dd class="col-sm-8">@FlightFormat.Price(flight.Price, flight.Currency)</dd>
+            </dl>
+        </div>
+    </div>
+
+    @if (Model.Source == FlightFormat.SourceSimulated)
+    {
+        <p class="text-muted small">Bu sefer bilgisi simülasyon verisidir, gerçek sefer değildir.</p>
+    }
+    else if (FlightFormat.IsRealData(Model.Source))
+    {
+        <p class="text-muted small">Fiyatlar Google Flights verisidir, değişebilir.</p>
+    }
+}
+else
+{
+    <div class="alert @(Model.ServiceUnavailable ? "alert-danger" : "alert-warning")" role="alert">
+        @Model.ErrorMessage
+    </div>
+}
+
+<a asp-controller="Flights" asp-action="Index"
+   asp-route-From="@Model.From" asp-route-To="@Model.To"
+   asp-route-Date="@Model.Date.ToString("yyyy-MM-dd")"
+   class="btn btn-secondary">Aramaya dön</a>

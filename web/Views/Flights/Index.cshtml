@@ -1,15 +1,6 @@
-@using System.Globalization
 @model FlightSearchViewModel
 @{
     ViewData["Title"] = "Uçuş Ara";
-
-    static string FormatDuration(int minutes)
-    {
-        var hours = minutes / 60;
-        var rest = minutes % 60;
-        if (hours == 0) return $"{rest}dk";
-        return rest == 0 ? $"{hours}s" : $"{hours}s {rest}dk";
-    }
 }
 
 <h1 class="h3 mb-4">Uçuş Ara</h1>
@@ -51,9 +42,11 @@
     }
     else if (Model.Result is { } result)
     {
+        var source = FlightFormat.EffectiveSource(result);
         <h2 class="h5 mb-3">
             @result.From → @result.To
             <span class="text-muted fw-normal">· @result.Date.ToString("dd.MM.yyyy") · @result.Flights.Count sefer</span>
+            <span class="ms-2 fs-6 align-middle"><partial name="_SourceBadge" model="@(source ?? "")" /></span>
         </h2>
 
         <div class="table-responsive">
@@ -73,7 +66,12 @@
                     {
                         var nextDay = flight.ArrivalTime.Date > flight.DepartureTime.Date;
                         <tr>
-                            <td>@flight.FlightNumber</td>
+                            <td>
+                                <a asp-controller="Flights" asp-action="Details"
+                                   asp-route-From="@result.From" asp-route-To="@result.To"
+                                   asp-route-Date="@result.Date.ToString("yyyy-MM-dd")"
+                                   asp-route-FlightNumber="@flight.FlightNumber">@flight.FlightNumber</a>
+                            </td>
                             <td>@flight.Airline</td>
                             <td>@flight.DepartureTime.ToString("HH:mm")</td>
                             <td>
@@ -83,9 +81,9 @@
                                     <sup class="text-muted">+1</sup>
                                 }
                             </td>
-                            <td>@FormatDuration(flight.DurationMinutes)</td>
+                            <td>@FlightFormat.Duration(flight.DurationMinutes)</td>
                             <td>
-                                @flight.Price.ToString("0.##", CultureInfo.InvariantCulture) @flight.Currency
+                                @FlightFormat.Price(flight.Price, flight.Currency)
                                 @if (flight.IsSimulated)
                                 {
                                     <span class="badge text-bg-secondary ms-1">simüle</span>
@@ -97,9 +95,13 @@
             </table>
         </div>
 
-        @if (result.Source == "simulated")
+        @if (source == FlightFormat.SourceSimulated)
         {
             <p class="text-muted small">Gösterilen fiyatlar ve saatler simülasyon verisidir, gerçek sefer bilgisi değildir.</p>
+        }
+        else if (FlightFormat.IsRealData(source))
+        {
+            <p class="text-muted small">Fiyatlar Google Flights verisidir, değişebilir.</p>
         }
     }
 }
