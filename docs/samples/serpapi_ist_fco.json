@@ -1,0 +1,768 @@
+{
+  "search_metadata": {
+    "id": "6af9b6c9708a37bca7159909",
+    "status": "Success",
+    "created_at": "2026-11-15 13:42:33 UTC",
+    "processed_at": "2026-11-15 13:42:33 UTC",
+    "google_flights_url": "https://www.google.com/travel/flights?hl=en&gl=us&curr=USD&tfs=CBwQAhoeEgoyMDI2LTEyLTMwagcIARIDSVNUcgcIARIDRkNPQAFIAXABmAEC&tfu=EgIIAQ",
+    "total_time_taken": 1.89
+  },
+  "search_parameters": {
+    "engine": "google_flights",
+    "hl": "en",
+    "gl": "us",
+    "type": "2",
+    "departure_id": "IST",
+    "arrival_id": "FCO",
+    "outbound_date": "2026-12-30",
+    "currency": "USD"
+  },
+  "best_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 17:30"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-30 18:10"
+          },
+          "duration": 160,
+          "airplane": "Airbus A321 (Sharklets)",
+          "airline": "Turkish Airlines",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+          "travel_class": "Economy",
+          "flight_number": "TK 1863",
+          "ticket_also_sold_by": [
+            "ITA"
+          ],
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat USB outlet",
+            "On-demand video",
+            "Carbon emissions estimate: 153 kg"
+          ]
+        }
+      ],
+      "total_duration": 160,
+      "carbon_emissions": {
+        "this_flight": 153000,
+        "typical_for_this_route": 128000,
+        "difference_percent": 20
+      },
+      "price": 163,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ1pVU3pFNE5qTWFDZ2prZmhBQ0dnTlZVMFE0SEhEa2ZnPT0iLFtbIklTVCIsIjIwMjYtMTItMzAiLCJGQ08iLG51bGwsIlRLIiwiMTg2MyJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 21:10"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-30 21:55"
+          },
+          "duration": 165,
+          "airplane": "Airbus A321 (Sharklets)",
+          "airline": "Turkish Airlines",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+          "travel_class": "Economy",
+          "flight_number": "TK 1361",
+          "ticket_also_sold_by": [
+            "ITA"
+          ],
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat USB outlet",
+            "On-demand video",
+            "Carbon emissions estimate: 153 kg"
+          ]
+        }
+      ],
+      "total_duration": 165,
+      "carbon_emissions": {
+        "this_flight": 153000,
+        "typical_for_this_route": 128000,
+        "difference_percent": 20
+      },
+      "price": 163,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ1pVU3pFek5qRWFDZ2prZmhBQ0dnTlZVMFE0SEhEa2ZnPT0iLFtbIklTVCIsIjIwMjYtMTItMzAiLCJGQ08iLG51bGwsIlRLIiwiMTM2MSJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 12:55"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-30 13:35"
+          },
+          "duration": 160,
+          "airplane": "Airbus A330",
+          "airline": "Turkish Airlines",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+          "travel_class": "Economy",
+          "flight_number": "TK 1865",
+          "ticket_also_sold_by": [
+            "ITA"
+          ],
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 131 kg"
+          ]
+        }
+      ],
+      "total_duration": 160,
+      "carbon_emissions": {
+        "this_flight": 132000,
+        "typical_for_this_route": 128000,
+        "difference_percent": 3
+      },
+      "price": 188,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ1pVU3pFNE5qVWFDd2lqa2dFUUFob0RWVk5FT0J4d281SUIiLFtbIklTVCIsIjIwMjYtMTItMzAiLCJGQ08iLG51bGwsIlRLIiwiMTg2NSJdXV0="
+    }
+  ],
+  "other_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 18:30"
+          },
+          "arrival_airport": {
+            "name": "Warsaw Chopin Airport",
+            "id": "WAW",
+            "time": "2026-12-30 19:05"
+          },
+          "duration": 155,
+          "airplane": "Boeing 737MAX 8 Passenger",
+          "airline": "LOT",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/LO.png",
+          "travel_class": "Economy",
+          "flight_number": "LO 136",
+          "legroom": "29 in",
+          "extensions": [
+            "Below average legroom (29 in)",
+            "In-seat power & USB outlets",
+            "Carbon emissions estimate: 107 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Warsaw Chopin Airport",
+            "id": "WAW",
+            "time": "2026-12-31 16:10"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-31 18:35"
+          },
+          "duration": 145,
+          "airplane": "Boeing 737MAX 8 Passenger",
+          "airline": "LOT",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/LO.png",
+          "travel_class": "Economy",
+          "flight_number": "LO 303",
+          "legroom": "29 in",
+          "extensions": [
+            "Below average legroom (29 in)",
+            "In-seat power & USB outlets",
+            "Carbon emissions estimate: 106 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 1265,
+          "name": "Warsaw Chopin Airport",
+          "id": "WAW"
+        }
+      ],
+      "total_duration": 1565,
+      "carbon_emissions": {
+        "this_flight": 215000,
+        "typical_for_this_route": 128000,
+        "difference_percent": 68
+      },
+      "price": 229,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/LO.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ3RNVHpFek5ueE1Uek13TXhvTENNS3lBUkFDR2dOVlUwUTRISERDc2dFPSIsW1siSVNUIiwiMjAyNi0xMi0zMCIsIldBVyIsbnVsbCwiTE8iLCIxMzYiXSxbIldBVyIsIjIwMjYtMTItMzEiLCJGQ08iLG51bGwsIkxPIiwiMzAzIl1dXQ=="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 19:05"
+          },
+          "arrival_airport": {
+            "name": "Frankfurt Airport",
+            "id": "FRA",
+            "time": "2026-12-30 20:10"
+          },
+          "duration": 185,
+          "airplane": "Airbus A321",
+          "airline": "Lufthansa",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/LH.png",
+          "travel_class": "Economy",
+          "flight_number": "LH 1301",
+          "legroom": "30 in",
+          "extensions": [
+            "Average legroom (30 in)",
+            "Wi-Fi for a fee",
+            "Carbon emissions estimate: 177 kg"
+          ],
+          "often_delayed_by_over_30_min": true
+        },
+        {
+          "departure_airport": {
+            "name": "Frankfurt Airport",
+            "id": "FRA",
+            "time": "2026-12-31 07:15"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-31 09:05"
+          },
+          "duration": 110,
+          "airplane": "Airbus A321neo",
+          "airline": "Lufthansa",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/LH.png",
+          "travel_class": "Economy",
+          "flight_number": "LH 230",
+          "legroom": "29 in",
+          "extensions": [
+            "Below average legroom (29 in)",
+            "In-seat USB outlet",
+            "Carbon emissions estimate: 87 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 665,
+          "name": "Frankfurt Airport",
+          "id": "FRA"
+        }
+      ],
+      "total_duration": 960,
+      "carbon_emissions": {
+        "this_flight": 265000,
+        "typical_for_this_route": 128000,
+        "difference_percent": 107
+      },
+      "price": 284,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/LH.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ3hNU0RFek1ERjhURWd5TXpBYUN3aS8zUUVRQWhvRFZWTkVPQnh3djkwQiIsW1siSVNUIiwiMjAyNi0xMi0zMCIsIkZSQSIsbnVsbCwiTEgiLCIxMzAxIl0sWyJGUkEiLCIyMDI2LTEyLTMxIiwiRkNPIixudWxsLCJMSCIsIjIzMCJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 09:00"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-30 09:45"
+          },
+          "duration": 165,
+          "airplane": "Airbus A330",
+          "airline": "Turkish Airlines",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+          "travel_class": "Economy",
+          "flight_number": "TK 1861",
+          "ticket_also_sold_by": [
+            "ITA"
+          ],
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 121 kg"
+          ]
+        }
+      ],
+      "total_duration": 165,
+      "carbon_emissions": {
+        "this_flight": 122000,
+        "typical_for_this_route": 128000,
+        "difference_percent": -5
+      },
+      "price": 298,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ1pVU3pFNE5qRWFDd2lNNkFFUUFob0RWVk5FT0J4d2pPZ0IiLFtbIklTVCIsIjIwMjYtMTItMzAiLCJGQ08iLG51bGwsIlRLIiwiMTg2MSJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 16:40"
+          },
+          "arrival_airport": {
+            "name": "Belgrade Nikola Tesla Airport",
+            "id": "BEG",
+            "time": "2026-12-30 16:25"
+          },
+          "duration": 105,
+          "airplane": "Airbus A320",
+          "airline": "Air Serbia",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/JU.png",
+          "travel_class": "Economy",
+          "flight_number": "JU 423",
+          "legroom": "29 in",
+          "extensions": [
+            "Below average legroom (29 in)",
+            "Carbon emissions estimate: 82 kg"
+          ],
+          "often_delayed_by_over_30_min": true
+        },
+        {
+          "departure_airport": {
+            "name": "Belgrade Nikola Tesla Airport",
+            "id": "BEG",
+            "time": "2026-12-30 18:00"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-30 19:35"
+          },
+          "duration": 95,
+          "airplane": "Airbus A319",
+          "airline": "Air Serbia",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/JU.png",
+          "travel_class": "Economy",
+          "flight_number": "JU 404",
+          "legroom": "30 in",
+          "extensions": [
+            "Average legroom (30 in)",
+            "Carbon emissions estimate: 90 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 95,
+          "name": "Belgrade Nikola Tesla Airport",
+          "id": "BEG"
+        }
+      ],
+      "total_duration": 295,
+      "carbon_emissions": {
+        "this_flight": 173000,
+        "typical_for_this_route": 128000,
+        "difference_percent": 35
+      },
+      "price": 511,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/JU.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ3RLVlRReU0zeEtWVFF3TkJvTENKeVBBeEFDR2dOVlUwUTRISENjandNPSIsW1siSVNUIiwiMjAyNi0xMi0zMCIsIkJFRyIsbnVsbCwiSlUiLCI0MjMiXSxbIkJFRyIsIjIwMjYtMTItMzAiLCJGQ08iLG51bGwsIkpVIiwiNDA0Il1dXQ=="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-12-30 14:25"
+          },
+          "arrival_airport": {
+            "name": "Athens International Airport \"Eleftherios Venizelos\"",
+            "id": "ATH",
+            "time": "2026-12-30 14:55"
+          },
+          "duration": 90,
+          "airplane": "Airbus A321neo",
+          "airline": "Turkish Airlines",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+          "travel_class": "Economy",
+          "flight_number": "TK 1849",
+          "ticket_also_sold_by": [
+            "Aegean"
+          ],
+          "legroom": "30 in",
+          "extensions": [
+            "Average legroom (30 in)",
+            "Wi-Fi for a fee",
+            "In-seat USB outlet",
+            "On-demand video",
+            "Carbon emissions estimate: 65 kg"
+          ],
+          "often_delayed_by_over_30_min": true
+        },
+        {
+          "departure_airport": {
+            "name": "Athens International Airport \"Eleftherios Venizelos\"",
+            "id": "ATH",
+            "time": "2026-12-30 16:25"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-12-30 17:35"
+          },
+          "duration": 130,
+          "airplane": "Airbus A321neo",
+          "airline": "Aegean",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/A3.png",
+          "travel_class": "Economy",
+          "flight_number": "A3 654",
+          "legroom": "28 in",
+          "extensions": [
+            "Below average legroom (28 in)",
+            "Free Wi-Fi",
+            "In-seat USB outlet",
+            "Stream media to your device",
+            "Carbon emissions estimate: 92 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 90,
+          "name": "Athens International Airport \"Eleftherios Venizelos\"",
+          "id": "ATH"
+        }
+      ],
+      "total_duration": 310,
+      "carbon_emissions": {
+        "this_flight": 158000,
+        "typical_for_this_route": 128000,
+        "difference_percent": 23
+      },
+      "price": 587,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/multi.png",
+      "booking_token": "WyJDalJJUm1KaU4wazFWMkpNUmxsQlVHRldjSGRDUnkwdExTMHRMWFowYUdreE9DMXVNa0ZCUVVGQlIzSTFkSE56UXpWVVJXVkJFZ3hVU3pFNE5EbDhRVE0yTlRRYUN3and5UU1RQWhvRFZWTkVPQnh3OE1rRCIsW1siSVNUIiwiMjAyNi0xMi0zMCIsIkFUSCIsbnVsbCwiVEsiLCIxODQ5Il0sWyJBVEgiLCIyMDI2LTEyLTMwIiwiRkNPIixudWxsLCJBMyIsIjY1NCJdXV0="
+    }
+  ],
+  "price_insights": {
+    "lowest_price": 163,
+    "price_level": "high",
+    "typical_price_range": [
+      110,
+      150
+    ],
+    "price_history": [
+      [
+        1789419600,
+        164
+      ],
+      [
+        1789506000,
+        164
+      ],
+      [
+        1789592400,
+        164
+      ],
+      [
+        1789678800,
+        164
+      ],
+      [
+        1789765200,
+        164
+      ],
+      [
+        1789851600,
+        164
+      ],
+      [
+        1789938000,
+        164
+      ],
+      [
+        1790024400,
+        164
+      ],
+      [
+        1790110800,
+        164
+      ],
+      [
+        1790197200,
+        164
+      ],
+      [
+        1790283600,
+        164
+      ],
+      [
+        1790370000,
+        163
+      ],
+      [
+        1790456400,
+        163
+      ],
+      [
+        1790542800,
+        163
+      ],
+      [
+        1790629200,
+        163
+      ],
+      [
+        1790715600,
+        163
+      ],
+      [
+        1790802000,
+        152
+      ],
+      [
+        1790888400,
+        152
+      ],
+      [
+        1790974800,
+        152
+      ],
+      [
+        1791061200,
+        154
+      ],
+      [
+        1791147600,
+        152
+      ],
+      [
+        1791234000,
+        153
+      ],
+      [
+        1791320400,
+        153
+      ],
+      [
+        1791406800,
+        153
+      ],
+      [
+        1791493200,
+        153
+      ],
+      [
+        1791579600,
+        163
+      ],
+      [
+        1791666000,
+        163
+      ],
+      [
+        1791752400,
+        163
+      ],
+      [
+        1791838800,
+        163
+      ],
+      [
+        1791925200,
+        163
+      ],
+      [
+        1792011600,
+        155
+      ],
+      [
+        1792098000,
+        155
+      ],
+      [
+        1792184400,
+        154
+      ],
+      [
+        1792270800,
+        154
+      ],
+      [
+        1792357200,
+        154
+      ],
+      [
+        1792443600,
+        154
+      ],
+      [
+        1792530000,
+        154
+      ],
+      [
+        1792616400,
+        154
+      ],
+      [
+        1792702800,
+        154
+      ],
+      [
+        1792789200,
+        154
+      ],
+      [
+        1792875600,
+        154
+      ],
+      [
+        1792962000,
+        154
+      ],
+      [
+        1793048400,
+        153
+      ],
+      [
+        1793134800,
+        153
+      ],
+      [
+        1793221200,
+        153
+      ],
+      [
+        1793307600,
+        157
+      ],
+      [
+        1793394000,
+        157
+      ],
+      [
+        1793480400,
+        157
+      ],
+      [
+        1793566800,
+        157
+      ],
+      [
+        1793653200,
+        157
+      ],
+      [
+        1793739600,
+        156
+      ],
+      [
+        1793826000,
+        157
+      ],
+      [
+        1793912400,
+        163
+      ],
+      [
+        1793998800,
+        163
+      ],
+      [
+        1794085200,
+        163
+      ],
+      [
+        1794171600,
+        163
+      ],
+      [
+        1794258000,
+        163
+      ],
+      [
+        1794344400,
+        163
+      ],
+      [
+        1794430800,
+        163
+      ],
+      [
+        1794517200,
+        163
+      ],
+      [
+        1794603600,
+        163
+      ],
+      [
+        1794690000,
+        163
+      ]
+    ]
+  },
+  "airports": [
+    {
+      "departure": [
+        {
+          "airport": {
+            "id": "IST",
+            "name": "Istanbul Airport"
+          },
+          "city": "Istanbul",
+          "country": "Türkiye",
+          "country_code": "TR",
+          "image": "https://encrypted-tbn2.gstatic.com/images?q=tbn:ANd9GcTCxBjNwAoLrTOKowDJwZyOgqpPqpGuPY1umCd0ey6x2mma7s1rFxR63gC-wiSQxRp8LzzpwbK_vjhTOg",
+          "thumbnail": "https://encrypted-tbn2.gstatic.com/images?q=tbn:ANd9GcRiCjiMuHyH5raqgVAMRbLlsvhbz3F-vRqjoeVsLl90nMoNQwTytaomGjUfudBUtd2MtI9VLBNX1nuQ2S3W5ilNuO2DRBxUVEgdJX-XYQQ"
+        }
+      ],
+      "arrival": [
+        {
+          "airport": {
+            "id": "FCO",
+            "name": "Leonardo da Vinci International Airport"
+          },
+          "city": "Rome",
+          "country": "Italy",
+          "country_code": "IT",
+          "image": "https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcT2IU9ZUmvhvThfVJdnmh0sazh2RYI04-GSv0_GLCW7m3TnPpi1XYRNkIuXyL-bdJRgPn7Akcbg6zmDzw",
+          "thumbnail": "https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcRM_5snkSVZsnpG8dhW0NGx_Pdwk592nbBjmyqu-UxZDclvuBr6HXfXd0Fm7TYGVQpVCCr4RC6TGTmOgyP6KwpvZr0tGGnpZ7ukzP8RPLA"
+        }
+      ]
+    }
+  ]
+}
