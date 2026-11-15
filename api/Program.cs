@@ -53,13 +53,24 @@ using (var providerLoggerFactory = LoggerFactory.Create(b => b.AddConsole()))
 
 if (useSerpApi)
 {
+    // SerpApi aylık kota sayacı (Flights:MonthlyLimit, varsayılan 200) ve simüle yedek.
+    var monthlyLimit = Math.Max(0, builder.Configuration.GetValue<int?>("Flights:MonthlyLimit") ?? 200);
+
     builder.Services.AddSingleton(new SerpApiOptions(builder.Configuration["SerpApi:Key"]!.Trim()));
     builder.Services.AddHttpClient<SerpApiPriceProvider>(client =>
     {
         client.BaseAddress = new Uri("https://serpapi.com/");
         client.Timeout = TimeSpan.FromSeconds(15);
     });
-    builder.Services.AddTransient<IFlightPriceProvider>(sp => sp.GetRequiredService<SerpApiPriceProvider>());
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton<SimulatedPriceProvider>();
+    builder.Services.AddScoped<IApiUsageService, ApiUsageService>();
+    builder.Services.AddScoped<IFlightPriceProvider>(sp => new FallbackPriceProvider(
+        sp.GetRequiredService<SerpApiPriceProvider>(),
+        sp.GetRequiredService<SimulatedPriceProvider>(),
+        sp.GetRequiredService<IApiUsageService>(),
+        monthlyLimit,
+        sp.GetRequiredService<ILogger<FallbackPriceProvider>>()));
 }
 else
 {
