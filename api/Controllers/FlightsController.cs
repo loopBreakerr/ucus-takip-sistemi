@@ -28,9 +28,18 @@ public class FlightsController(IFlightPriceProvider priceProvider) : ControllerB
         if (flightDate < DateOnly.FromDateTime(DateTime.Today))
             return BadRequest(new { error = "Geçmiş bir tarih için uçuş aranamaz." });
 
-        var flights = await priceProvider.SearchAsync(origin, destination, flightDate);
+        IReadOnlyList<FlightOffer> flights;
+        try
+        {
+            flights = await priceProvider.SearchAsync(origin, destination, flightDate);
+        }
+        catch (FlightProviderException)
+        {
+            // Ham sağlayıcı hatası kullanıcıya gösterilmez.
+            return StatusCode(StatusCodes.Status502BadGateway, new { error = "Uçuş servisine şu an ulaşılamıyor." });
+        }
 
-        return Ok(new FlightSearchResponse(origin, destination, flightDate, "simulated", flights));
+        return Ok(new FlightSearchResponse(origin, destination, flightDate, priceProvider.Source, flights));
     }
 
     private static string? NormalizeAirportCode(string? code)

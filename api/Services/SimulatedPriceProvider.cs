@@ -34,6 +34,8 @@ public class SimulatedPriceProvider : IFlightPriceProvider
         ["IST-LHR"] = (260, 240),
     };
 
+    public string Source => "simulated";
+
     public Task<IReadOnlyList<FlightOffer>> SearchAsync(string from, string to, DateOnly date)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);

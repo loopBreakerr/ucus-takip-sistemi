@@ -28,7 +28,43 @@ builder.Services.AddSwaggerGen(options =>
         [new OpenApiSecuritySchemeReference("Bearer", document)] = []
     });
 });
-builder.Services.AddSingleton<IFlightPriceProvider, SimulatedPriceProvider>();
+
+// Uçuş fiyat sağlayıcısı: Flights:Provider = "Simulated" (varsayılan) ya da "SerpApi".
+// SerpApi seçili ama SerpApi:Key yoksa API çökmez, simüle sağlayıcıya düşer.
+var useSerpApi = false;
+using (var providerLoggerFactory = LoggerFactory.Create(b => b.AddConsole()))
+{
+    var providerLogger = providerLoggerFactory.CreateLogger("UcusSaglayici");
+    var providerName = builder.Configuration["Flights:Provider"];
+
+    if (string.Equals(providerName, "SerpApi", StringComparison.OrdinalIgnoreCase))
+    {
+        if (string.IsNullOrWhiteSpace(builder.Configuration["SerpApi:Key"]))
+            providerLogger.LogWarning("Flights:Provider=SerpApi seçili ama SerpApi:Key tanımlı değil; simüle sağlayıcıya düşülüyor.");
+        else
+            useSerpApi = true;
+    }
+    else if (!string.IsNullOrWhiteSpace(providerName)
+             && !string.Equals(providerName, "Simulated", StringComparison.OrdinalIgnoreCase))
+    {
+        providerLogger.LogWarning("Bilinmeyen Flights:Provider değeri '{Provider}'; simüle sağlayıcı kullanılıyor.", providerName);
+    }
+}
+
+if (useSerpApi)
+{
+    builder.Services.AddSingleton(new SerpApiOptions(builder.Configuration["SerpApi:Key"]!.Trim()));
+    builder.Services.AddHttpClient<SerpApiPriceProvider>(client =>
+    {
+        client.BaseAddress = new Uri("https://serpapi.com/");
+        client.Timeout = TimeSpan.FromSeconds(15);
+    });
+    builder.Services.AddTransient<IFlightPriceProvider>(sp => sp.GetRequiredService<SerpApiPriceProvider>());
+}
+else
+{
+    builder.Services.AddSingleton<IFlightPriceProvider, SimulatedPriceProvider>();
+}
 
 // Bağlantı dizesi User Secrets'tan (ConnectionStrings:Default) okunur; dosyaya yazılmaz.
 var connectionString = builder.Configuration.GetConnectionString("Default");
