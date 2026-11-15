@@ -74,7 +74,7 @@ Table SearchCache {
   origin varchar(3) [not null]
   destination varchar(3) [not null]
   travel_date date [not null]
-  response_json jsonb [not null, note: 'uçuş listesinin JSON'u (boş liste olabilir)']
+  response_json jsonb [not null, note: 'uçuş listesi JSON olarak (boş liste olabilir)']
   fetched_at datetime [not null, note: 'UTC; Flights:CacheHours süresince geçerli']
 
   indexes {
