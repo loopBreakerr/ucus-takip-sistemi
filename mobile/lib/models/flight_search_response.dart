@@ -65,4 +65,13 @@ class FlightSearchResponse {
 
   bool get isSimulated =>
       source == 'simulated' || flights.any((flight) => flight.isSimulated);
+
+  String? get sourceLabel {
+    if (isSimulated) return 'Simüle veri';
+    return switch (source) {
+      'serpapi' => 'Gerçek veri',
+      'cache' => 'Gerçek veri (önbellekten)',
+      _ => null,
+    };
+  }
 }

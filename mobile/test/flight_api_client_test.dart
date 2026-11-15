@@ -3,13 +3,17 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:ucus_takip_mobile/models/flight_search_response.dart';
 import 'package:ucus_takip_mobile/services/flight_api_client.dart';
 
-Map<String, dynamic> searchFixture({bool empty = false}) => {
+Map<String, dynamic> searchFixture({
+  bool empty = false,
+  String source = 'simulated',
+}) => {
   'from': 'IST',
   'to': 'FCO',
   'date': '2026-12-15',
-  'source': 'simulated',
+  'source': source,
   'flights': empty
       ? []
       : [
@@ -21,7 +25,7 @@ Map<String, dynamic> searchFixture({bool empty = false}) => {
             'durationMinutes': 170,
             'price': 250.5,
             'currency': 'USD',
-            'isSimulated': true,
+            'isSimulated': source == 'simulated',
           },
         ],
 };
@@ -53,7 +57,24 @@ void main() {
     expect(result.flights.single.price, 250.5);
     expect(result.flights.single.arrivalTime.day, 16);
     expect(result.isSimulated, isTrue);
+    expect(result.sourceLabel, 'Simüle veri');
   });
+
+  test(
+    'Labels real results by source and leaves unknown sources unlabelled',
+    () {
+      for (final (source, label) in [
+        ('serpapi', 'Gerçek veri'),
+        ('cache', 'Gerçek veri (önbellekten)'),
+        ('unknown', null),
+      ]) {
+        final result = FlightSearchResponse.fromJson(
+          searchFixture(source: source),
+        );
+        expect(result.sourceLabel, label);
+      }
+    },
+  );
 
   for (final scenario in [
     (400, '{"error":"Geçersiz rota"}', 'Geçersiz rota'),

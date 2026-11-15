@@ -112,6 +112,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final result = _result;
+    final sourceLabel = result?.sourceLabel;
     return Scaffold(
       body: SafeArea(
         child: Align(
@@ -319,6 +320,10 @@ class _FlightsScreenState extends State<FlightsScreen> {
                             '${displayDate(result.date)} · ${result.flights.length} sefer',
                             style: const TextStyle(color: Color(0xFF596474)),
                           ),
+                          if (sourceLabel != null) ...[
+                            const SizedBox(height: 8),
+                            Chip(label: Text(sourceLabel)),
+                          ],
                           if (result.isSimulated) ...[
                             const SizedBox(height: 12),
                             Container(
