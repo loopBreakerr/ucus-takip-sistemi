@@ -69,6 +69,19 @@ Table ApiUsage {
   request_count int [default: 0]
 }
 
+Table SearchCache {
+  id int [pk, increment]
+  origin varchar(3) [not null]
+  destination varchar(3) [not null]
+  travel_date date [not null]
+  response_json jsonb [not null, note: 'uçuş listesinin JSON'u (boş liste olabilir)']
+  fetched_at datetime [not null, note: 'UTC; Flights:CacheHours süresince geçerli']
+
+  indexes {
+    (origin, destination, travel_date) [unique]
+  }
+}
+
 Ref: Flights.aircraft_id > Aircraft.id
 Ref: UserFlights.user_id > Users.id
 Ref: UserFlights.flight_id > Flights.id
