@@ -18,6 +18,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
     public DbSet<PriceHistory> PriceHistories => Set<PriceHistory>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ApiUsage> ApiUsages => Set<ApiUsage>();
+    public DbSet<SearchCache> SearchCaches => Set<SearchCache>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -117,6 +118,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
             e.Property(x => x.Month).IsRequired().HasMaxLength(7);
             e.Property(x => x.RequestCount).HasDefaultValue(0);
             e.HasIndex(x => x.Month).IsUnique();
+        });
+
+        builder.Entity<SearchCache>(e =>
+        {
+            e.ToTable("SearchCache");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Origin).IsRequired().HasMaxLength(3);
+            e.Property(x => x.Destination).IsRequired().HasMaxLength(3);
+            e.Property(x => x.ResponseJson).IsRequired().HasColumnType("jsonb");
+            e.HasIndex(x => new { x.Origin, x.Destination, x.TravelDate }).IsUnique();
         });
     }
 }

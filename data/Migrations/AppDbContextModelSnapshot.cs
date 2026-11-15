@@ -437,6 +437,42 @@ namespace UcusTakip.Data.Migrations
                     b.ToTable("PriceHistory", (string)null);
                 });
 
+            modelBuilder.Entity("UcusTakip.Data.Entities.SearchCache", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Destination")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateOnly>("TravelDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Origin", "Destination", "TravelDate")
+                        .IsUnique();
+
+                    b.ToTable("SearchCache", (string)null);
+                });
+
             modelBuilder.Entity("UcusTakip.Data.Entities.UserFlight", b =>
                 {
                     b.Property<int>("UserId")
