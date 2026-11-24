@@ -32,14 +32,14 @@ class FlightCard extends StatelessWidget {
     final dayOffset = arrivalDay.difference(departureDay).inDays;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: const Color(0xFFEAEDFF)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -83,7 +83,7 @@ class FlightCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -115,36 +115,39 @@ class FlightCard extends StatelessWidget {
             ],
           ),
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
+            padding: EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1, color: Color(0xFFEAEDFF)),
           ),
           Wrap(
+            alignment: WrapAlignment.spaceBetween,
             spacing: 12,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                'Teklif fiyatı',
-                style: TextStyle(fontSize: 13, color: Color(0xFF596474)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Teklif fiyatı',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF596474)),
+                  ),
+                  Text(
+                    flight.displayPrice,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: primary,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                flight.displayPrice,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: primary,
-                ),
+              TextButton.icon(
+                onPressed: onDetails,
+                icon: const Icon(Icons.arrow_forward_rounded),
+                iconAlignment: IconAlignment.end,
+                label: const Text('Detayı gör'),
               ),
             ],
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: onDetails,
-              icon: const Icon(Icons.arrow_forward_rounded),
-              iconAlignment: IconAlignment.end,
-              label: const Text('Sefer detayını gör'),
-            ),
           ),
         ],
       ),

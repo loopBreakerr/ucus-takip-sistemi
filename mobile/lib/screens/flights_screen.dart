@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/flight_search_response.dart';
 import '../services/flight_api_client.dart';
 import '../widgets/flight_card.dart';
+import '../widgets/flight_source_badge.dart';
 import 'account_screen.dart';
 import 'flight_details_screen.dart';
 
@@ -92,26 +93,138 @@ class _FlightsScreenState extends State<FlightsScreen> {
     }
   }
 
-  InputDecoration _decoration(String label, IconData icon, {String? hint}) =>
-      InputDecoration(
-        labelText: label,
-        hintText: hint,
-        prefixIcon: Icon(icon, size: 20),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFE2E7FF)),
+  InputDecoration _decoration(
+    String label,
+    IconData icon, {
+    String? hint,
+    IconData? trailingIcon,
+  }) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFE2E7FF)),
+    );
+
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon, size: 20),
+      suffixIcon: trailingIcon == null ? null : Icon(trailingIcon),
+      errorMaxLines: 3,
+      filled: true,
+      fillColor: const Color(0xFFFAF8FF),
+      border: border,
+      enabledBorder: border,
+    );
+  }
+
+  Widget _buildSearchForm() {
+    final fromField = TextFormField(
+      key: const Key('fromField'),
+      controller: _from,
+      enabled: !_loading,
+      textCapitalization: TextCapitalization.characters,
+      autocorrect: false,
+      decoration: _decoration(
+        'Kalkış kodu',
+        Icons.flight_takeoff_rounded,
+        hint: 'IST',
+      ),
+      validator: _airportError,
+      textInputAction: TextInputAction.next,
+    );
+    final toField = TextFormField(
+      key: const Key('toField'),
+      controller: _to,
+      enabled: !_loading,
+      textCapitalization: TextCapitalization.characters,
+      autocorrect: false,
+      decoration: _decoration(
+        'Varış kodu',
+        Icons.flight_land_rounded,
+        hint: 'FCO',
+      ),
+      validator: (value) {
+        final error = _airportError(value);
+        if (error != null) return error;
+        return value!.trim().toUpperCase() == _from.text.trim().toUpperCase()
+            ? 'Kalkış ve varış farklı olmalı.'
+            : null;
+      },
+      textInputAction: TextInputAction.done,
+      onFieldSubmitted: (_) => _search(),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFEAEDFF)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textWidth = MediaQuery.textScalerOf(context).scale(300);
+                if (constraints.maxWidth >= textWidth) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: fromField),
+                      const SizedBox(width: 12),
+                      Expanded(child: toField),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [fromField, const SizedBox(height: 12), toField],
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('dateField'),
+              controller: _dateText,
+              readOnly: true,
+              enabled: !_loading,
+              decoration: _decoration(
+                'Uçuş tarihi',
+                Icons.calendar_month_rounded,
+                trailingIcon: Icons.expand_more_rounded,
+              ),
+              onTap: _chooseDate,
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              key: const Key('searchButton'),
+              onPressed: _loading ? null : _search,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: _loading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.search_rounded),
+              label: Text(_loading ? 'Aranıyor…' : 'Uçuş Ara'),
+            ),
+          ],
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFE2E7FF)),
-        ),
-      );
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
     final result = _result;
     final sourceLabel = result?.sourceLabel;
     return Scaffold(
@@ -131,150 +244,28 @@ class _FlightsScreenState extends State<FlightsScreen> {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE2E7FF),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Icon(
-                                Icons.flight_takeoff_rounded,
-                                color: primary,
-                                size: 28,
+                            Expanded(
+                              child: Text(
+                                'Uçuş Takip',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'UÇUŞ TAKİP',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 1.6,
-                                      color: Color(0xFF006194),
-                                    ),
-                                  ),
-                                  Text(
-                                    'Uçuş ara',
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF131B2E),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Hesabım',
+                            TextButton.icon(
                               onPressed: () => Navigator.of(context).push<void>(
                                 MaterialPageRoute(
                                   builder: (_) => const AccountScreen(),
                                 ),
                               ),
                               icon: const Icon(Icons.account_circle_outlined),
+                              label: const Text('Hesabım'),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 14),
+                        _buildSearchForm(),
                         const SizedBox(height: 20),
-                        const Text(
-                          'Rotanı ve tarihini seç, uçuş tekliflerini incele.',
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: Color(0xFF3F4850),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Form(
-                          key: _formKey,
-                          child: Column(
-                            children: [
-                              TextFormField(
-                                key: const Key('fromField'),
-                                controller: _from,
-                                enabled: !_loading,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                autocorrect: false,
-                                decoration: _decoration(
-                                  'Kalkış kodu',
-                                  Icons.flight_takeoff_rounded,
-                                  hint: 'IST',
-                                ),
-                                validator: _airportError,
-                                textInputAction: TextInputAction.next,
-                              ),
-                              const SizedBox(height: 14),
-                              TextFormField(
-                                key: const Key('toField'),
-                                controller: _to,
-                                enabled: !_loading,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                autocorrect: false,
-                                decoration: _decoration(
-                                  'Varış kodu',
-                                  Icons.flight_land_rounded,
-                                  hint: 'FCO',
-                                ),
-                                validator: (value) {
-                                  final error = _airportError(value);
-                                  if (error != null) return error;
-                                  return value!.trim().toUpperCase() ==
-                                          _from.text.trim().toUpperCase()
-                                      ? 'Kalkış ve varış farklı olmalı.'
-                                      : null;
-                                },
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _search(),
-                              ),
-                              const SizedBox(height: 14),
-                              TextFormField(
-                                key: const Key('dateField'),
-                                controller: _dateText,
-                                readOnly: true,
-                                enabled: !_loading,
-                                decoration: _decoration(
-                                  'Uçuş tarihi',
-                                  Icons.calendar_month_rounded,
-                                ),
-                                onTap: _chooseDate,
-                              ),
-                              const SizedBox(height: 18),
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  key: const Key('searchButton'),
-                                  onPressed: _loading ? null : _search,
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                  ),
-                                  icon: _loading
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Icon(Icons.search_rounded),
-                                  label: Text(
-                                    _loading ? 'Aranıyor…' : 'Uçuş Ara',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
                         if (_error != null)
                           Container(
                             width: double.infinity,
@@ -303,42 +294,36 @@ class _FlightsScreenState extends State<FlightsScreen> {
                               ],
                             ),
                           ),
-                        if (!_loading && _error == null && result == null)
-                          const Text(
-                            'Arama yaptığında uçuşlar burada listelenecek.',
-                            style: TextStyle(color: Color(0xFF596474)),
-                          ),
                         if (result != null) ...[
-                          Text(
-                            '${result.from} → ${result.to}',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${result.from} → ${result.to}',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (sourceLabel != null)
+                                FlightSourceBadge(
+                                  label: sourceLabel,
+                                  isSimulated: result.isSimulated,
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${displayDate(result.date)} · ${result.flights.length} sefer',
                             style: const TextStyle(color: Color(0xFF596474)),
                           ),
-                          if (sourceLabel != null) ...[
-                            const SizedBox(height: 8),
-                            Chip(label: Text(sourceLabel)),
-                          ],
                           if (result.isSimulated) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFEBD5),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: const Text(
-                                'Fiyatlar ve saatler simülasyon verisidir; gerçek sefer bilgisi değildir.',
-                                style: TextStyle(
-                                  color: Color(0xFF684000),
-                                  fontSize: 12,
-                                ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Fiyatlar ve saatler örnek veridir.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: const Color(0xFF684000),
                               ),
                             ),
                           ],
@@ -372,6 +357,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
                               from: result.from,
                               to: result.to,
                               sourceLabel: sourceLabel,
+                              isSimulated: result.isSimulated,
                             ),
                           ),
                         ),

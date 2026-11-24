@@ -35,6 +35,10 @@ void main() {
       );
       addTearDown(api.close);
       await tester.pumpWidget(MyApp(api: api));
+      expect(
+        tester.getTopLeft(find.byKey(const Key('toField'))).dy,
+        greaterThan(tester.getTopLeft(find.byKey(const Key('fromField'))).dy),
+      );
       expect(calls, 0);
       await search(tester);
       expect(find.text('Aranıyor…'), findsOneWidget);
@@ -57,7 +61,7 @@ void main() {
       expect(find.text('250.50 USD'), findsOneWidget);
       expect(find.text('02:20 (+1)'), findsOneWidget);
 
-      final detailsButton = find.text('Sefer detayını gör');
+      final detailsButton = find.text('Detayı gör');
       await tester.pumpAndSettle();
       await tester.ensureVisible(detailsButton);
       await tester.pumpAndSettle();
@@ -83,6 +87,10 @@ void main() {
   testWidgets('Validates same-airport search without calling API', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var calls = 0;
     final api = FlightApiClient(
       client: MockClient((_) async {
@@ -92,6 +100,10 @@ void main() {
     );
     addTearDown(api.close);
     await tester.pumpWidget(MyApp(api: api));
+    expect(
+      tester.getTopLeft(find.byKey(const Key('toField'))).dy,
+      tester.getTopLeft(find.byKey(const Key('fromField'))).dy,
+    );
     await tester.enterText(find.byKey(const Key('toField')), 'ist');
     await search(tester);
     expect(find.text('Kalkış ve varış farklı olmalı.'), findsOneWidget);
