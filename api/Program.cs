@@ -29,6 +29,30 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+// ADSB.lol yakındaki uçaklar: adres Adsb:BaseUrl ayarından gelir (sağlayıcı kod değişmeden değişebilir).
+var adsbBaseUrl = new Uri("https://api.adsb.lol/");
+using (var adsbLoggerFactory = LoggerFactory.Create(b => b.AddConsole()))
+{
+    var configured = builder.Configuration["Adsb:BaseUrl"];
+    if (!string.IsNullOrWhiteSpace(configured))
+    {
+        // Sonuna "/" eklenir ki göreli yollar (v2/...) taban yola doğru eklensin.
+        if (Uri.TryCreate(configured.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var parsed)
+            && (parsed.Scheme == Uri.UriSchemeHttps || parsed.Scheme == Uri.UriSchemeHttp))
+            adsbBaseUrl = parsed;
+        else
+            adsbLoggerFactory.CreateLogger("Adsb").LogWarning("Adsb:BaseUrl geçersiz; varsayılan adres kullanılıyor.");
+    }
+}
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<AdsbLolClient>(client =>
+{
+    client.BaseAddress = adsbBaseUrl;
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("UcusTakip/1.0");
+});
+builder.Services.AddTransient<NearbyAircraftService>();
+
 // Uçuş fiyat sağlayıcısı: Flights:Provider = "Simulated" (varsayılan) ya da "SerpApi".
 // SerpApi seçili ama SerpApi:Key yoksa API çökmez, simüle sağlayıcıya düşer.
 var useSerpApi = false;

@@ -1,0 +1,11 @@
+{"ac":[
+{"hex":"4bb20e","type":"adsb_icao","flight":"THY92A  ","r":"TC-LPN","t":"A21N","alt_baro":8575,"alt_geom":8825,"calc_track":87,"squawk":"3732","category":"A3","lat":40.905079,"lon":27.765260,"nic":8,"rc":186,"seen_pos":46.088,"version":2,"sil_type":"perhour","alert":0,"spi":0,"mlat":[],"tisb":[],"messages":141864,"seen":46.1,"rssi":-27.8,"dst":48.912,"dir":244.5},
+{"hex":"4bab46","type":"adsb_icao","flight":"THY2ZG  ","r":"TC-JZF","t":"B738","alt_baro":13075,"alt_geom":13250,"gs":260.3,"ias":233,"tas":282,"mach":0.452,"track":111.64,"track_rate":-0.03,"roll":-0.70,"mag_heading":102.66,"true_heading":108.68,"baro_rate":-1536,"geom_rate":-1280,"squawk":"6427","emergency":"none","category":"A3","nav_qnh":1028.8,"nav_altitude_mcp":10016,"nav_altitude_fms":10000,"nav_heading":102.66,"lat":41.312178,"lon":27.904275,"nic":8,"rc":186,"seen_pos":30.105,"version":2,"nic_baro":1,"nac_p":9,"nac_v":1,"sil":3,"sil_type":"perhour","gva":2,"sda":2,"alert":0,"spi":0,"mlat":[],"tisb":[],"messages":201691,"seen":1.8,"rssi":-29.4,"dst":37.751,"dir":275.0},
+{"hex":"4bab47","type":"adsb_icao","flight":"THY3JB  ","r":"TC-JZG","t":"B738","alt_baro":9575,"alt_geom":9800,"gs":278.6,"ias":230,"tas":260,"mach":0.412,"wd":72,"ws":25,"oat":-11,"tat":-2,"track":209.69,"track_rate":0.03,"roll":0.18,"mag_heading":199.51,"true_heading":205.52,"baro_rate":0,"geom_rate":0,"squawk":"1345","emergency":"none","category":"A3","nav_qnh":1028.8,"nav_altitude_mcp":10016,"nav_altitude_fms":10000,"nav_heading":198.98,"lat":41.141373,"lon":27.983154,"nic":8,"rc":186,"seen_pos":0.305,"version":2,"nic_baro":1,"nac_p":9,"nac_v":1,"sil":3,"sil_type":"perhour","gva":2,"sda":2,"alert":0,"spi":0,"mlat":[],"tisb":[],"messages":12291,"seen":0.3,"rssi":-29.1,"dst":34.851,"dir":258.5}
+]
+,"msg": "No error"
+,"now": 1796113802502
+,"total": 39
+,"ctime": 1796113802502
+,"ptime": 0
+}
