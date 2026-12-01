@@ -17,6 +17,13 @@ builder.Services.AddHttpClient<FlightApiClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
+// Canlı harita: tarayıcı yerine sunucu API'yi çağırır (CORS gerekmez). API'de ADSB.lol çağrısı 10 sn'ye kadar sürebilir.
+builder.Services.AddHttpClient<AircraftApiClient>(client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+
 // Çerez tabanlı Identity girişi (api ile aynı veritabanı).
 // Bağlantı dizesi User Secrets'tan (ConnectionStrings:Default) okunur; dosyaya yazılmaz.
 var connectionString = builder.Configuration.GetConnectionString("Default");

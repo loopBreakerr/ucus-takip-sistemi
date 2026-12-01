@@ -1,0 +1,38 @@
+@{
+    ViewData["Title"] = "Canlı Harita";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="~/css/map.css" asp-append-version="true" />
+}
+
+<h1 class="h3 mb-3">Canlı Harita</h1>
+
+<div class="map-status d-flex flex-wrap align-items-center gap-3 mb-2">
+    <span><strong id="map-count">—</strong> uçak</span>
+    <span class="text-muted">son güncelleme: <span id="map-updated">—</span></span>
+    <span id="map-loading" class="spinner-border spinner-border-sm text-secondary d-none" role="status" aria-label="Yükleniyor"></span>
+    <span class="map-legend ms-auto small text-muted">
+        <span class="map-legend-dot" style="--c:#e8590c"></span>alçak
+        <span class="map-legend-dot" style="--c:#0d6efd"></span>orta
+        <span class="map-legend-dot" style="--c:#7048e8"></span>yüksek
+        <span class="map-legend-dot" style="--c:#8a8f98"></span>yerde
+    </span>
+</div>
+
+<div id="map-error" class="alert alert-danger py-2 d-none" role="alert">Uçak verisine şu an ulaşılamıyor.</div>
+<div id="map-hint" class="alert alert-info py-2 d-none" role="status">
+    Görünür alan 250 deniz mili ile sınırlı; tüm uçakları görmek için yakınlaştırın.
+</div>
+
+<div id="map" class="map-canvas"
+     data-url="@Url.Action("Aircraft", "Map")"
+     data-lat="41.26" data-lon="28.74" data-zoom="8"></div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="~/js/map.js" asp-append-version="true"></script>
+}
