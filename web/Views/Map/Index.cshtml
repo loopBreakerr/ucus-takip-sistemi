@@ -22,14 +22,62 @@
     </span>
 </div>
 
-<div id="map-error" class="alert alert-danger py-2 d-none" role="alert">Uçak verisine şu an ulaşılamıyor.</div>
-<div id="map-hint" class="alert alert-info py-2 d-none" role="status">
-    Görünür alan 250 deniz mili ile sınırlı; tüm uçakları görmek için yakınlaştırın.
+@* Uyarılar için sabit yer: görünür/gizli olması haritayı kaydırmaz. *@
+<div class="map-alert-slot mb-2">
+    <div id="map-alert" class="alert alert-danger small py-1 px-2 mb-0 invisible" role="alert">&nbsp;</div>
 </div>
 
-<div id="map" class="map-canvas"
-     data-url="@Url.Action("Aircraft", "Map")"
-     data-lat="41.26" data-lon="28.74" data-zoom="8"></div>
+<div class="row g-3">
+    <div class="col-lg-9">
+        <div id="map" class="map-canvas"
+             data-url="@Url.Action("Aircraft", "Map")"
+             data-lat="41.26" data-lon="28.74" data-zoom="8"></div>
+    </div>
+
+    @* Geniş ekranda haritanın yanında hep görünür; dar ekranda yalnızca bir uçak seçilince haritanın altında açılır. *@
+    <div id="map-panel-col" class="col-lg-3 map-panel-col">
+        <aside id="map-panel" class="card map-panel" aria-live="polite" aria-label="Uçak ayrıntıları">
+            <div id="panel-empty" class="card-body text-muted small">
+                Ayrıntıları görmek için haritada bir uçağa tıklayın.
+            </div>
+
+            <div id="panel-detail" class="d-none">
+                <div class="card-header d-flex align-items-center justify-content-between gap-2">
+                    <strong id="panel-title" class="text-break">-</strong>
+                    <button type="button" id="panel-close" class="btn-close" aria-label="Kapat"></button>
+                </div>
+                <div id="panel-missing" class="alert alert-warning small py-1 px-2 m-2 mb-0 d-none" role="status">
+                    Bu uçak şu an görünmüyor.
+                </div>
+                <dl id="panel-fields" class="row gx-2 mb-0 small p-3">
+                    <dt class="col-5">Durum</dt>
+                    <dd class="col-7"><span id="panel-status" class="badge text-bg-secondary">-</span></dd>
+
+                    <dt class="col-5">Tescil</dt>
+                    <dd class="col-7 text-break" id="panel-registration">-</dd>
+
+                    <dt class="col-5">Uçak tipi</dt>
+                    <dd class="col-7 text-break" id="panel-type">-</dd>
+
+                    <dt class="col-5">Hex</dt>
+                    <dd class="col-7 text-break" id="panel-hex">-</dd>
+
+                    <dt class="col-5">İrtifa</dt>
+                    <dd class="col-7" id="panel-altitude">-</dd>
+
+                    <dt class="col-5">Yer hızı</dt>
+                    <dd class="col-7" id="panel-speed">-</dd>
+
+                    <dt class="col-5">Yön</dt>
+                    <dd class="col-7" id="panel-heading">-</dd>
+
+                    <dt class="col-5">Konum</dt>
+                    <dd class="col-7" id="panel-position">-</dd>
+                </dl>
+            </div>
+        </aside>
+    </div>
+</div>
 
 @section Scripts {
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

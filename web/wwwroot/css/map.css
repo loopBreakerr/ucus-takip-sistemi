@@ -11,9 +11,28 @@
 }
 
 .plane-icon .plane {
+  position: relative;
   width: 26px;
   height: 26px;
   transform-origin: 50% 50%;
+}
+
+.plane-icon .plane > div {
+  position: relative;
+}
+
+/* Seçili uçak: daha büyük ve halkalı. */
+.plane-icon .plane.selected {
+  transform: scale(1.4);
+}
+
+.plane-icon .plane.selected::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 2px solid #212529;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .6);
 }
 
 .plane-icon svg {
@@ -34,4 +53,40 @@
   border-radius: 50%;
   background: var(--c);
   vertical-align: middle;
+}
+
+/* Uyarı için sabit yer: uyarı görünür/gizli olunca harita kaymaz (invisible yer tutar). */
+.map-alert-slot {
+  min-height: 2rem;
+}
+
+.map-alert-slot .alert {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ayrıntı paneli */
+.map-panel {
+  min-height: 8rem;
+}
+
+.map-panel #panel-fields {
+  transition: opacity .15s;
+}
+
+.map-panel.is-stale #panel-fields {
+  opacity: .55;
+}
+
+/* Dar ekranda panel haritanın altına iner ve yalnızca bir uçak seçiliyken görünür. */
+@media (max-width: 991.98px) {
+  .map-panel-col:not(.is-open) {
+    display: none;
+  }
+
+  .map-canvas {
+    height: 55vh;
+    min-height: 340px;
+  }
 }

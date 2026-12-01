@@ -8,12 +8,52 @@
     const $count = document.getElementById('map-count');
     const $updated = document.getElementById('map-updated');
     const $loading = document.getElementById('map-loading');
-    const $error = document.getElementById('map-error');
-    const $hint = document.getElementById('map-hint');
+    const $alert = document.getElementById('map-alert');
+
+    const $panelCol = document.getElementById('map-panel-col');
+    const $panel = document.getElementById('map-panel');
+    const $panelEmpty = document.getElementById('panel-empty');
+    const $panelDetail = document.getElementById('panel-detail');
+    const $panelMissing = document.getElementById('panel-missing');
+    const $panelClose = document.getElementById('panel-close');
+    const panelFields = {
+        title: document.getElementById('panel-title'),
+        status: document.getElementById('panel-status'),
+        registration: document.getElementById('panel-registration'),
+        type: document.getElementById('panel-type'),
+        hex: document.getElementById('panel-hex'),
+        altitude: document.getElementById('panel-altitude'),
+        speed: document.getElementById('panel-speed'),
+        heading: document.getElementById('panel-heading'),
+        position: document.getElementById('panel-position')
+    };
+
+    // ---- Uyarı alanı (sabit yer: görünür/gizli olması haritayı kaydırmaz) ----
+
+    let loadFailed = false;
+    let rangeClamped = false;
+    let fatalMessage = null;
+
+    function updateAlert() {
+        let text = null;
+        let kind = 'alert-danger';
+        if (fatalMessage) {
+            text = fatalMessage;
+        } else if (loadFailed) {
+            text = 'Uçak verisine şu an ulaşılamıyor.';
+        } else if (rangeClamped) {
+            text = 'Alan 250 deniz miliyle sınırlı; yakınlaştırın.';
+            kind = 'alert-info';
+        }
+        $alert.classList.remove('alert-danger', 'alert-info');
+        $alert.classList.add(kind);
+        $alert.classList.toggle('invisible', text === null);
+        $alert.textContent = text === null ? ' ' : text;
+    }
 
     if (typeof L === 'undefined') {
-        $error.textContent = 'Harita kütüphanesi yüklenemedi. Sayfayı yenileyin.';
-        $error.classList.remove('d-none');
+        fatalMessage = 'Harita kütüphanesi yüklenemedi. Sayfayı yenileyin.';
+        updateAlert();
         return;
     }
 
@@ -23,6 +63,8 @@
     const MIN_DIST_NM = 1;
     const MAX_DIST_NM = 250;
     const METERS_PER_NM = 1852;
+    const METERS_PER_FOOT = 0.3048;
+    const KMH_PER_KNOT = 1.852;
 
     const COLOR_GROUND = '#8a8f98';
     const COLOR_LOW = '#e8590c';   // < 5.000 ft
@@ -46,8 +88,10 @@
     }).addTo(map);
 
     const layer = L.layerGroup().addTo(map);
-    const markers = new Map(); // hex -> { marker, sig, gen }
+    const markers = new Map(); // hex -> { marker, sig, gen, data }
     let generation = 0;
+    let selectedHex = null;
+    let selectedData = null;   // seçili uçağın bilinen son verisi
 
     // ---- Simge ve metinler -------------------------------------------------
 
@@ -64,16 +108,15 @@
         return typeof a.headingDegrees === 'number' && isFinite(a.headingDegrees) ? a.headingDegrees : null;
     }
 
-    function makeIcon(a) {
+    function makeIcon(a, selected) {
         const heading = headingOf(a);
         const rotate = heading === null ? '' : ' style="transform:rotate(' + heading.toFixed(0) + 'deg)"';
         return L.divIcon({
             className: 'plane-icon',
-            html: '<div class="plane" style="--c:' + colorFor(a) + '"><div' + rotate + '>' + PLANE_SVG + '</div></div>',
+            html: '<div class="plane' + (selected ? ' selected' : '') + '" style="--c:' + colorFor(a) + '"><div' + rotate + '>' + PLANE_SVG + '</div></div>',
             iconSize: [26, 26],
             iconAnchor: [13, 13],
-            tooltipAnchor: [0, -12],
-            popupAnchor: [0, -12]
+            tooltipAnchor: [0, -12]
         });
     }
 
@@ -81,52 +124,44 @@
         return a.callsign || a.hex;
     }
 
-    // Popup içeriği DOM ile kurulur (textContent): veriden gelen metin HTML olarak yorumlanmaz.
-    function popupContent(a) {
-        const box = document.createElement('div');
-        const title = document.createElement('strong');
-        title.textContent = a.callsign ? a.callsign : 'Çağrı kodu yok (' + a.hex + ')';
-        const alt = document.createElement('div');
-        if (a.onGround) alt.textContent = 'Yerde';
-        else if (typeof a.altitudeFeet === 'number') alt.textContent = 'İrtifa: ' + a.altitudeFeet.toLocaleString('tr-TR') + ' ft';
-        else alt.textContent = 'İrtifa: bilinmiyor';
-        box.append(title, alt);
-        return box;
+    function zIndexFor(a, selected) {
+        return selected ? 1000 : (a.onGround ? -1000 : 0);
     }
 
-    function signature(a) {
+    function signature(a, selected) {
         const h = headingOf(a);
-        return colorFor(a) + '|' + (h === null ? '' : Math.round(h));
+        return colorFor(a) + '|' + (h === null ? '' : Math.round(h)) + '|' + (selected ? 's' : '');
     }
 
     function upsert(a) {
         if (typeof a.latitude !== 'number' || typeof a.longitude !== 'number') return;
         const pos = [a.latitude, a.longitude];
-        const sig = signature(a);
+        const selected = a.hex === selectedHex;
+        const sig = signature(a, selected);
         let entry = markers.get(a.hex);
 
         if (!entry) {
             const marker = L.marker(pos, {
-                icon: makeIcon(a),
+                icon: makeIcon(a, selected),
                 keyboard: false,
-                zIndexOffset: a.onGround ? -1000 : 0
+                zIndexOffset: zIndexFor(a, selected)
             });
             marker.bindTooltip(label(a), { direction: 'top' });
-            marker.bindPopup(popupContent(a));
+            marker.on('click', function () { select(a.hex); });
             marker.addTo(layer);
-            entry = { marker: marker, sig: sig, gen: generation };
+            entry = { marker: marker, sig: sig, gen: generation, data: a };
             markers.set(a.hex, entry);
             return;
         }
 
+        entry.data = a;
         entry.marker.setLatLng(pos);
         if (entry.sig !== sig) {
-            entry.marker.setIcon(makeIcon(a));
-            entry.marker.setZIndexOffset(a.onGround ? -1000 : 0);
+            entry.marker.setIcon(makeIcon(a, selected));
+            entry.marker.setZIndexOffset(zIndexFor(a, selected));
             entry.sig = sig;
         }
         entry.marker.setTooltipContent(label(a));
-        entry.marker.setPopupContent(popupContent(a));
         entry.gen = generation;
     }
 
@@ -141,7 +176,127 @@
                 markers.delete(hex);
             }
         });
+
+        refreshSelected();
     }
+
+    // ---- Seçim ve ayrıntı paneli -------------------------------------------
+
+    // Panel metinleri textContent ile yazılır: veriden gelen metin HTML olarak yorumlanmaz.
+    function dash(value) {
+        return value === null || value === undefined || value === '' ? '-' : String(value);
+    }
+
+    function fmtNumber(n) {
+        return n.toLocaleString('tr-TR');
+    }
+
+    function fillPanel(a) {
+        panelFields.title.textContent = a.callsign ? a.callsign : 'Bilinmiyor';
+        panelFields.registration.textContent = dash(a.registration);
+        panelFields.type.textContent = dash(a.type);
+        panelFields.hex.textContent = dash(a.hex);
+
+        if (a.onGround) {
+            panelFields.status.textContent = 'Yerde';
+            panelFields.status.className = 'badge text-bg-secondary';
+        } else {
+            panelFields.status.textContent = 'Havada';
+            panelFields.status.className = 'badge text-bg-success';
+        }
+
+        if (typeof a.altitudeFeet === 'number') {
+            panelFields.altitude.textContent =
+                fmtNumber(a.altitudeFeet) + ' ft (' + fmtNumber(Math.round(a.altitudeFeet * METERS_PER_FOOT)) + ' m)';
+        } else {
+            panelFields.altitude.textContent = '-';
+        }
+
+        if (typeof a.groundSpeedKnots === 'number') {
+            panelFields.speed.textContent =
+                fmtNumber(Math.round(a.groundSpeedKnots)) + ' knot (' + fmtNumber(Math.round(a.groundSpeedKnots * KMH_PER_KNOT)) + ' km/sa)';
+        } else {
+            panelFields.speed.textContent = '-';
+        }
+
+        const heading = headingOf(a);
+        panelFields.heading.textContent = heading === null ? '-' : Math.round(heading) + '°';
+
+        panelFields.position.textContent =
+            typeof a.latitude === 'number' && typeof a.longitude === 'number'
+                ? a.latitude.toFixed(4) + ', ' + a.longitude.toFixed(4)
+                : '-';
+    }
+
+    function showPanel(stale) {
+        $panelEmpty.classList.add('d-none');
+        $panelDetail.classList.remove('d-none');
+        $panelCol.classList.add('is-open');
+        $panelMissing.classList.toggle('d-none', !stale);
+        $panel.classList.toggle('is-stale', stale);
+    }
+
+    function hidePanel() {
+        $panelDetail.classList.add('d-none');
+        $panelEmpty.classList.remove('d-none');
+        $panelCol.classList.remove('is-open');
+        $panel.classList.remove('is-stale');
+    }
+
+    function refreshMarker(hex) {
+        const entry = hex ? markers.get(hex) : null;
+        if (!entry) return;
+        const selected = hex === selectedHex;
+        entry.sig = signature(entry.data, selected);
+        entry.marker.setIcon(makeIcon(entry.data, selected));
+        entry.marker.setZIndexOffset(zIndexFor(entry.data, selected));
+    }
+
+    function select(hex) {
+        const previous = selectedHex;
+        const entry = markers.get(hex);
+        if (!entry) return;
+
+        selectedHex = hex;
+        selectedData = entry.data;
+        refreshMarker(previous);
+        refreshMarker(hex);
+        fillPanel(selectedData);
+        showPanel(false);
+
+        // Dar ekranda panel haritanın altında açılır: görünür olsun.
+        if (window.matchMedia('(max-width: 991.98px)').matches) {
+            $panelCol.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    function deselect() {
+        if (selectedHex === null) return;
+        const previous = selectedHex;
+        selectedHex = null;
+        selectedData = null;
+        refreshMarker(previous);
+        hidePanel();
+    }
+
+    // Yenilemeden sonra seçili uçağı hex ile bul ve paneli güncelle.
+    // Uçak cevapta yoksa ya da görünür alanın dışındaysa panel kapanmaz, "görünmüyor" uyarısı çıkar.
+    function refreshSelected() {
+        if (selectedHex === null) return;
+
+        const entry = markers.get(selectedHex);
+        const inView = entry && map.getBounds().contains(entry.marker.getLatLng());
+
+        if (entry) selectedData = entry.data;
+        fillPanel(selectedData);
+        showPanel(!inView);
+    }
+
+    $panelClose.addEventListener('click', deselect);
+    map.on('click', deselect); // haritaya boş yere tıklamak seçimi kaldırır (işaretçi tıklaması buraya yayılmaz)
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') deselect();
+    });
 
     // ---- Görünür alandan yarıçap -------------------------------------------
 
@@ -187,7 +342,7 @@
         setLoading(true);
 
         const v = visibleRadius();
-        $hint.classList.toggle('d-none', !v.clamped);
+        rangeClamped = v.clamped;
         const query = 'lat=' + v.lat.toFixed(4) + '&lon=' + v.lon.toFixed(4) + '&dist=' + v.dist;
 
         try {
@@ -201,19 +356,19 @@
                 throw new Error('Geçersiz cevap (' + response.status + ')');
             }
 
+            loadFailed = false;
             render(data);
             $count.textContent = String(data.aircraft.length);
             $updated.textContent = new Date().toLocaleTimeString('tr-TR', { hour12: false });
-            $error.classList.add('d-none');
         } catch (err) {
             if (err && err.name === 'AbortError') return; // yerine yeni istek başladı
-            // Hata: uyarı göster; harita, sayaç ve son işaretçiler olduğu gibi kalır.
-            $error.textContent = 'Uçak verisine şu an ulaşılamıyor.';
-            $error.classList.remove('d-none');
+            // Hata: uyarı göster; harita, sayaç, son işaretçiler ve panel olduğu gibi kalır.
+            loadFailed = true;
         } finally {
             if (controller === mine) {
                 controller = null;
                 setLoading(false);
+                updateAlert();
                 scheduleRefresh();
             }
         }
@@ -236,5 +391,6 @@
         }
     });
 
+    updateAlert();
     load();
 })();
