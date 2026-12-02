@@ -2,15 +2,58 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:ucus_takip_mobile/main.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:ucus_takip_mobile/models/airport_coordinates.dart';
+import 'package:ucus_takip_mobile/screens/flights_screen.dart';
+import 'package:ucus_takip_mobile/services/aircraft_api_client.dart';
 import 'package:ucus_takip_mobile/services/flight_api_client.dart';
 
 import 'flight_api_client_test.dart' show searchFixture;
 
+class _TestTiles extends TileProvider {
+  final _image = MemoryImage(MockClient.pngResponse().bodyBytes);
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      _image;
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    expect(await airportCoordinates('FCO'), const LatLng(41.8045, 12.2520));
+  });
+
+  Future<void> openFlights(
+    WidgetTester tester,
+    FlightApiClient api, {
+    List<Uri>? mapRequests,
+  }) async {
+    final aircraftApi = AircraftApiClient(
+      client: MockClient((request) async {
+        mapRequests?.add(request.url);
+        return http.Response(
+          '{"count":0,"fetchedAt":"2026-12-02T12:00:00Z","aircraft":[]}',
+          200,
+        );
+      }),
+    );
+    addTearDown(aircraftApi.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlightsScreen(
+          api: api,
+          aircraftApi: aircraftApi,
+          tileProvider: _TestTiles(),
+        ),
+      ),
+    );
+  }
+
   Future<void> search(WidgetTester tester) async {
     final button = find.byKey(const Key('searchButton'));
     await tester.ensureVisible(button);
@@ -34,7 +77,7 @@ void main() {
         }),
       );
       addTearDown(api.close);
-      await tester.pumpWidget(MyApp(api: api));
+      await openFlights(tester, api);
       expect(
         tester.getTopLeft(find.byKey(const Key('toField'))).dy,
         greaterThan(tester.getTopLeft(find.byKey(const Key('fromField'))).dy),
@@ -99,7 +142,7 @@ void main() {
       }),
     );
     addTearDown(api.close);
-    await tester.pumpWidget(MyApp(api: api));
+    await openFlights(tester, api);
     expect(
       tester.getTopLeft(find.byKey(const Key('toField'))).dy,
       tester.getTopLeft(find.byKey(const Key('fromField'))).dy,
@@ -123,7 +166,7 @@ void main() {
       }),
     );
     addTearDown(api.close);
-    await tester.pumpWidget(MyApp(api: api));
+    await openFlights(tester, api);
     await search(tester);
     await tester.pumpAndSettle();
     expect(find.text('Rota hatasi'), findsOneWidget);
@@ -132,6 +175,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Sefer bulunamadı.'), findsOneWidget);
     expect(calls, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Shows Istanbul, focuses the departure airport and expands it', (
+    tester,
+  ) async {
+    final mapRequests = <Uri>[];
+    final api = FlightApiClient(
+      client: MockClient((request) async {
+        final query = request.url.queryParameters;
+        return http.Response(
+          jsonEncode({
+            ...searchFixture(empty: true),
+            'from': query['from'],
+            'to': query['to'],
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(api.close);
+    await openFlights(tester, api, mapRequests: mapRequests);
+    await tester.pumpAndSettle();
+    FlutterMap visibleMap() => tester.widget(find.byType(FlutterMap));
+    expect(visibleMap().options.initialCenter, istanbulMapCenter);
+    expect(find.text('İstanbul çevresi'), findsOneWidget);
+    expect(find.text('Alçak'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('fromField')), 'fco');
+    await tester.enterText(find.byKey(const Key('toField')), 'ist');
+    await search(tester);
+    await tester.pumpAndSettle();
+    const rome = LatLng(41.8045, 12.2520);
+    expect(visibleMap().options.initialCenter, rome);
+    expect(mapRequests.last.queryParameters['lon'], '12.2520');
+    expect(find.text('FCO çevresi'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('expandAircraftMap')));
+    await tester.pumpAndSettle();
+    expect(visibleMap().options.initialCenter, rome);
+    final calls = mapRequests.length;
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pump();
+    expect(mapRequests.length, calls + 1);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('fromField')), 'zzz');
+    await search(tester);
+    await tester.pumpAndSettle();
+    expect(visibleMap().options.initialCenter, rome);
+    expect(find.text('ZZZ için harita konumu bulunamadı.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

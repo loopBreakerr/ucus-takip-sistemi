@@ -1,15 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
+import '../models/airport_coordinates.dart';
 import '../models/flight_search_response.dart';
+import '../services/aircraft_api_client.dart';
 import '../services/flight_api_client.dart';
 import '../widgets/flight_card.dart';
 import '../widgets/flight_source_badge.dart';
 import 'account_screen.dart';
+import 'aircraft_map_screen.dart';
 import 'flight_details_screen.dart';
 
 class FlightsScreen extends StatefulWidget {
-  const FlightsScreen({super.key, this.api});
+  const FlightsScreen({
+    super.key,
+    this.api,
+    this.aircraftApi,
+    this.tileProvider,
+  });
   final FlightApiClient? api;
+  final AircraftApiClient? aircraftApi;
+  final TileProvider? tileProvider;
 
   @override
   State<FlightsScreen> createState() => _FlightsScreenState();
@@ -25,6 +37,9 @@ class _FlightsScreenState extends State<FlightsScreen> {
   bool _loading = false;
   String? _error;
   FlightSearchResponse? _result;
+  LatLng _mapCenter = istanbulMapCenter;
+  String _mapRegion = 'İstanbul çevresi';
+  String? _mapRegionWarning;
 
   @override
   void initState() {
@@ -80,17 +95,90 @@ class _FlightsScreenState extends State<FlightsScreen> {
       _loading = true;
       _error = null;
       _result = null;
+      _mapRegionWarning = null;
     });
     try {
       final result = await _api.search(from: from, to: to, date: date);
       if (!mounted) return;
-      setState(() => _result = result);
+      final center = await airportCoordinates(result.from);
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        if (center == null) {
+          _mapRegionWarning = '${result.from} için harita konumu bulunamadı.';
+        } else {
+          _mapCenter = center;
+          _mapRegion = result.from == 'IST'
+              ? 'İstanbul çevresi'
+              : '${result.from} çevresi';
+        }
+      });
     } on FlightApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _openLiveMap() {
+    final center = _mapCenter;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AircraftMapScreen(
+          center: center,
+          api: widget.aircraftApi,
+          tileProvider: widget.tileProvider,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMapPreview() {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Canlı harita', style: theme.textTheme.titleMedium),
+                  Text(_mapRegion, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: _openLiveMap,
+              tooltip: 'Tam ekran aç',
+              icon: const Icon(Icons.open_in_full),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: 224,
+            child: AircraftMapScreen.preview(
+              key: ValueKey(_mapCenter),
+              center: _mapCenter,
+              active: ModalRoute.isCurrentOf(context) ?? true,
+              onExpand: _openLiveMap,
+              api: widget.aircraftApi,
+              tileProvider: widget.tileProvider,
+            ),
+          ),
+        ),
+        if (_mapRegionWarning case final warning?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(warning, style: theme.textTheme.bodySmall),
+          ),
+      ],
+    );
   }
 
   InputDecoration _decoration(
@@ -263,9 +351,9 @@ class _FlightsScreenState extends State<FlightsScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         _buildSearchForm(),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 14),
                         if (_error != null)
                           Container(
                             width: double.infinity,
@@ -294,6 +382,9 @@ class _FlightsScreenState extends State<FlightsScreen> {
                               ],
                             ),
                           ),
+                        if (_error != null) const SizedBox(height: 14),
+                        _buildMapPreview(),
+                        const SizedBox(height: 20),
                         if (result != null) ...[
                           Wrap(
                             spacing: 12,
