@@ -118,6 +118,8 @@
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
     }).addTo(map);
+    // Uçak verisinin atfı (ODbL lisansı).
+    map.attributionControl.addAttribution('Veri: <a href="https://adsb.lol" target="_blank" rel="noopener">ADSB.lol</a> (ODbL)');
 
     const layer = L.layerGroup().addTo(map);
     const markers = new Map(); // hex -> { marker, sig, gen, data }
