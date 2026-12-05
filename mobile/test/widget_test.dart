@@ -3,14 +3,16 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ucus_takip_mobile/models/airport_coordinates.dart';
-import 'package:ucus_takip_mobile/screens/flights_screen.dart';
+import 'package:ucus_takip_mobile/screens/home_screen.dart';
 import 'package:ucus_takip_mobile/services/aircraft_api_client.dart';
 import 'package:ucus_takip_mobile/services/flight_api_client.dart';
+import 'package:ucus_takip_mobile/services/user_flights_api_client.dart';
 
 import 'flight_api_client_test.dart' show searchFixture;
 
@@ -32,6 +34,7 @@ void main() {
     WidgetTester tester,
     FlightApiClient api, {
     List<Uri>? mapRequests,
+    UserFlightsApiClient? userFlightsApi,
   }) async {
     final aircraftApi = AircraftApiClient(
       client: MockClient((request) async {
@@ -45,9 +48,10 @@ void main() {
     addTearDown(aircraftApi.close);
     await tester.pumpWidget(
       MaterialApp(
-        home: FlightsScreen(
+        home: HomeScreen(
           api: api,
           aircraftApi: aircraftApi,
+          userFlightsApi: userFlightsApi,
           tileProvider: _TestTiles(),
         ),
       ),
@@ -212,7 +216,9 @@ void main() {
     expect(mapRequests.last.queryParameters['lon'], '12.2520');
     expect(find.text('FCO çevresi'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('expandAircraftMap')));
+    final expand = find.byKey(const Key('expandAircraftMap'));
+    await tester.ensureVisible(expand);
+    await tester.tap(expand);
     await tester.pumpAndSettle();
     expect(visibleMap().options.initialCenter, rome);
     final calls = mapRequests.length;
@@ -228,5 +234,79 @@ void main() {
     expect(visibleMap().options.initialCenter, rome);
     expect(find.text('ZZZ için harita konumu bulunamadı.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Bottom tabs keep the search and pause its map while hidden', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    FlutterSecureStorage.setMockInitialValues({});
+    String? token;
+    var listCalls = 0;
+    final lists = UserFlightsApiClient(
+      readToken: () async => token,
+      client: MockClient((request) async {
+        listCalls++;
+        expect(request.headers['authorization'], 'Bearer session');
+        return http.Response('[]', 200);
+      }),
+    );
+    final searchApi = FlightApiClient(
+      client: MockClient(
+        (_) async => http.Response(jsonEncode(searchFixture(empty: true)), 200),
+      ),
+    );
+    addTearDown(lists.close);
+    addTearDown(searchApi.close);
+    final mapRequests = <Uri>[];
+    await openFlights(
+      tester,
+      searchApi,
+      mapRequests: mapRequests,
+      userFlightsApi: lists,
+    );
+    await search(tester);
+    await tester.pumpAndSettle();
+    final emptyResult = find.textContaining('Sefer bulunamadı.');
+    await tester.scrollUntilVisible(
+      emptyResult,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    Future<void> openTab(String label) async {
+      await tester.tap(find.widgetWithText(NavigationDestination, label));
+      await tester.pumpAndSettle();
+    }
+
+    await openTab('Uçuşlarım');
+    expect(find.text('Uçuşların için giriş yap.'), findsOneWidget);
+    expect(listCalls, 0);
+    final mapCalls = mapRequests.length;
+    await tester.tap(find.text('Giriş yap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tekrar hoş geldin'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
+    );
+    await tester.pump(const Duration(seconds: 60));
+    expect(mapRequests, hasLength(mapCalls));
+
+    token = 'session';
+    await openTab('Uçuşlarım');
+    expect(find.textContaining('Listen boş.'), findsOneWidget);
+    expect(listCalls, 1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    expect(emptyResult.hitTestable(), findsOneWidget);
+    expect(mapRequests, hasLength(mapCalls + 1));
   });
 }

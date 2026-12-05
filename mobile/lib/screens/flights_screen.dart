@@ -9,10 +9,8 @@ import '../services/flight_api_client.dart';
 import '../services/user_flights_api_client.dart';
 import '../widgets/flight_card.dart';
 import '../widgets/flight_source_badge.dart';
-import 'account_screen.dart';
 import 'aircraft_map_screen.dart';
 import 'flight_details_screen.dart';
-import 'user_flights_screen.dart';
 
 class FlightsScreen extends StatefulWidget {
   const FlightsScreen({
@@ -21,11 +19,13 @@ class FlightsScreen extends StatefulWidget {
     this.aircraftApi,
     this.tileProvider,
     this.userFlightsApi,
+    this.active = true,
   });
   final FlightApiClient? api;
   final AircraftApiClient? aircraftApi;
   final TileProvider? tileProvider;
   final UserFlightsApiClient? userFlightsApi;
+  final bool active;
 
   @override
   State<FlightsScreen> createState() => _FlightsScreenState();
@@ -171,7 +171,8 @@ class _FlightsScreenState extends State<FlightsScreen> {
             child: AircraftMapScreen.preview(
               key: ValueKey(_mapCenter),
               center: _mapCenter,
-              active: ModalRoute.isCurrentOf(context) ?? true,
+              active:
+                  widget.active && (ModalRoute.isCurrentOf(context) ?? true),
               onExpand: _openLiveMap,
               api: _aircraftApi,
               tileProvider: widget.tileProvider,
@@ -336,42 +337,13 @@ class _FlightsScreenState extends State<FlightsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Uçuş Takip',
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            TextButton.icon(
-                              onPressed: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(
-                                  builder: (_) => const AccountScreen(),
-                                ),
-                              ),
-                              icon: const Icon(Icons.account_circle_outlined),
-                              label: const Text('Hesabım'),
-                            ),
-                          ],
+                        Text(
+                          'Uçuş Takip',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              builder: (_) => UserFlightsScreen(
-                                api: widget.userFlightsApi,
-                                aircraftApi: _aircraftApi,
-                                tileProvider: widget.tileProvider,
-                              ),
-                            ),
-                          ),
-                          icon: const Icon(Icons.bookmarks_outlined),
-                          label: const Text('Uçuşlarım'),
-                        ),
-                        const SizedBox(height: 8),
                         _buildSearchForm(),
                         const SizedBox(height: 14),
                         if (_error != null)

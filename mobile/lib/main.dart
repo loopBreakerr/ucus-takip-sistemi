@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/flights_screen.dart';
+import 'screens/home_screen.dart';
 import 'services/flight_api_client.dart';
 
 void main() => runApp(const MyApp());
@@ -24,7 +24,7 @@ class MyApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: const Color(0xFFFAF8FF),
       ),
-      home: FlightsScreen(api: api),
+      home: HomeScreen(api: api),
     );
   }
 }

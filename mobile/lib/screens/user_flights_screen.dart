@@ -14,11 +14,13 @@ class UserFlightsScreen extends StatefulWidget {
     this.api,
     this.aircraftApi,
     this.tileProvider,
+    this.onSignIn,
   });
 
   final UserFlightsApiClient? api;
   final AircraftApiClient? aircraftApi;
   final TileProvider? tileProvider;
+  final VoidCallback? onSignIn;
 
   @override
   State<UserFlightsScreen> createState() => _UserFlightsScreenState();
@@ -195,7 +197,7 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
                         Semantics(liveRegion: true, child: Text(error.message)),
                         if (needsLogin)
                           FilledButton(
-                            onPressed: _signIn,
+                            onPressed: widget.onSignIn ?? _signIn,
                             child: const Text('Giriş yap'),
                           ),
                       ],
