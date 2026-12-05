@@ -17,7 +17,19 @@ public class AdsbLolClient(HttpClient httpClient, ILogger<AdsbLolClient> logger)
         double lat, double lon, int distNm, CancellationToken cancellationToken = default)
     {
         var url = string.Create(CultureInfo.InvariantCulture, $"v2/lat/{lat:0.######}/lon/{lon:0.######}/dist/{distNm}");
+        return await GetAircraftAsync(url, cancellationToken);
+    }
 
+    /// <summary>
+    /// Verilen çağrı koduyla yayın yapan uçaklar (docs/samples/adsblol_callsign.json).
+    /// Böyle bir uçak yoksa ADSB.lol 200 ve boş liste döner. Konumu olmayanlar elenir.
+    /// </summary>
+    public Task<IReadOnlyList<NearbyAircraft>> GetByCallsignAsync(
+        string callsign, CancellationToken cancellationToken = default) =>
+        GetAircraftAsync($"v2/callsign/{Uri.EscapeDataString(callsign)}", cancellationToken);
+
+    private async Task<IReadOnlyList<NearbyAircraft>> GetAircraftAsync(string url, CancellationToken cancellationToken)
+    {
         AdsbLolResponse? payload;
         try
         {

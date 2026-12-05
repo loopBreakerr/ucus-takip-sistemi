@@ -13,6 +13,15 @@ public record NearbyAircraft(
     double? HeadingDegrees,
     bool OnGround);
 
+/// <summary>GET api/aircraft/callsign/{callsign} cevabı.</summary>
+public record CallsignAircraftResponse(bool Found, NearbyAircraft Aircraft);
+
+/// <summary>GET api/aircraft/by-flight cevabı. SearchedCallsign, sefer numarasından üretilip sorgulanan çağrı kodudur.</summary>
+public record FlightAircraftResponse(bool Found, string SearchedCallsign, NearbyAircraft Aircraft);
+
+/// <summary>by-flight 404 cevabı: hata mesajı ve sorgulanan çağrı kodu.</summary>
+public record FlightAircraftNotFound(string Error, string SearchedCallsign);
+
 /// <summary>GET api/aircraft/nearby cevabı. FetchedAt, verinin ADSB.lol'dan alındığı andır (önbellekteyse eski olabilir).</summary>
 public record NearbyAircraftResponse(
     int Count,

@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace UcusTakip.Api.Models;
 
-// ADSB.lol GET /v2/lat/{lat}/lon/{lon}/dist/{dist} cevabı (docs/samples/adsblol_ist.json).
+// ADSB.lol GET /v2/lat/{lat}/lon/{lon}/dist/{dist} cevabı (docs/samples/adsblol_ist.json);
+// GET /v2/callsign/{callsign} aynı yapıdadır (docs/samples/adsblol_callsign.json).
 // Yalnızca kullandığımız alanlar okunur; geri kalanlar yok sayılır.
 public class AdsbLolResponse
 {

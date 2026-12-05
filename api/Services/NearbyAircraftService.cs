@@ -5,8 +5,8 @@ using UcusTakip.Api.Models;
 namespace UcusTakip.Api.Services;
 
 /// <summary>
-/// Yakındaki uçaklar için 10 saniyelik bellek önbelleği: harita her yenilendiğinde dış API'ye gidilmez.
-/// Anahtar yuvarlanmış (lat, lon, dist) üçlüsüdür; hatalı cevaplar önbelleğe alınmaz.
+/// Uçak sorguları için 10 saniyelik bellek önbelleği: harita her yenilendiğinde dış API'ye gidilmez.
+/// Anahtar yuvarlanmış (lat, lon, dist) üçlüsü ya da çağrı kodudur; hatalı cevaplar önbelleğe alınmaz.
 /// </summary>
 public class NearbyAircraftService(AdsbLolClient client, IMemoryCache cache)
 {
@@ -30,5 +30,25 @@ public class NearbyAircraftService(AdsbLolClient client, IMemoryCache cache)
 
         cache.Set(key, result, CacheDuration);
         return result;
+    }
+
+    /// <summary>
+    /// Çağrı koduyla uçak; görünmüyorsa null. Birden fazla eşleşmede havadaki tercih edilir.
+    /// "Görünmüyor" cevabı da (ADSB.lol'un başarılı boş cevabı) 10 saniye saklanır.
+    /// </summary>
+    /// <param name="callsign">Büyük harfe çevrilmiş, doğrulanmış çağrı kodu.</param>
+    public async Task<NearbyAircraft?> FindByCallsignAsync(string callsign, CancellationToken cancellationToken = default)
+    {
+        var key = $"callsign:{callsign}";
+
+        if (cache.TryGetValue(key, out IReadOnlyList<NearbyAircraft>? matches) && matches is not null)
+            return matches.FirstOrDefault();
+
+        matches = (await client.GetByCallsignAsync(callsign, cancellationToken))
+            .OrderBy(a => a.OnGround)
+            .ToList();
+
+        cache.Set(key, matches, CacheDuration);
+        return matches.FirstOrDefault();
     }
 }

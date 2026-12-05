@@ -1,0 +1,9 @@
+{"ac":[
+{"hex":"4baad9","type":"adsb_icao","flight":"THY661  ","r":"TC-JVY","t":"B738","alt_baro":36000,"alt_geom":35975,"gs":420.4,"ias":255,"tas":438,"mach":0.768,"wd":323,"ws":53,"oat":-59,"tat":-34,"track":248.81,"track_rate":0.00,"roll":0.00,"mag_heading":249.96,"true_heading":255.55,"baro_rate":0,"geom_rate":-32,"squawk":"2335","emergency":"none","category":"A3","nav_qnh":1013.6,"nav_altitude_mcp":36000,"nav_altitude_fms":36000,"nav_heading":246.80,"lat":40.485317,"lon":24.961062,"nic":8,"rc":186,"seen_pos":5.886,"version":2,"nic_baro":1,"nac_p":9,"nac_v":1,"sil":3,"sil_type":"perhour","gva":2,"sda":2,"alert":0,"spi":0,"mlat":[],"tisb":[],"messages":7348,"seen":0.7,"rssi":-32.5}
+]
+,"msg": "No error"
+,"now": 1796453185501
+,"total": 1
+,"ctime": 1796453185501
+,"ptime": 0
+}
