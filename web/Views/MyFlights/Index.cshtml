@@ -44,11 +44,15 @@ else
                             <span>@(flight.Price is { } price ? FlightFormat.Price(price, flight.Currency ?? "") : "—")</span>
                         </td>
                         <td>
-                            <form asp-controller="MyFlights" asp-action="Remove" method="post" class="m-0">
-                                <input type="hidden" name="id" value="@flight.Id" />
-                                <button type="submit" class="btn btn-sm btn-outline-danger"
-                                        aria-label="@flight.FlightNumber seferini kaldır">Kaldır</button>
-                            </form>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a asp-controller="Map" asp-action="Index" asp-route-flight="@flight.FlightNumber"
+                                   class="btn btn-sm btn-outline-primary text-nowrap">Canlı takip et</a>
+                                <form asp-controller="MyFlights" asp-action="Remove" method="post" class="m-0">
+                                    <input type="hidden" name="id" value="@flight.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            aria-label="@flight.FlightNumber seferini kaldır">Kaldır</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 }
