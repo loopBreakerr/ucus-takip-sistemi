@@ -39,7 +39,7 @@ http.Response snapshot([List<Map<String, Object?>> planes = const []]) =>
       200,
     );
 
-class _TestTiles extends TileProvider {
+class TestTiles extends TileProvider {
   final _image = MemoryImage(MockClient.pngResponse().bodyBytes);
 
   @override
@@ -128,12 +128,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
-        home: AircraftMapScreen(api: api, tileProvider: _TestTiles()),
+        home: AircraftMapScreen(api: api, tileProvider: TestTiles()),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('4 uçak'), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+    expect(find.text('ADSB.lol'), findsOneWidget);
     for (final label in ['Alçak', 'Orta', 'Yüksek', 'Yerde']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -169,7 +170,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Refreshes after 15 s and preserves the map and planes on 502', (
+  testWidgets('Refreshes after 30 s and preserves the map and planes on 502', (
     tester,
   ) async {
     var calls = 0;
@@ -189,7 +190,7 @@ void main() {
     addTearDown(api.close);
     await tester.pumpWidget(
       MaterialApp(
-        home: AircraftMapScreen(api: api, tileProvider: _TestTiles()),
+        home: AircraftMapScreen(api: api, tileProvider: TestTiles()),
       ),
     );
     await tester.pump();
@@ -200,7 +201,7 @@ void main() {
     final plane = find.byKey(const ValueKey('4ba001'));
     expect(plane, findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 14999));
+    await tester.pump(const Duration(milliseconds: 29999));
     expect(calls, 1);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
@@ -213,7 +214,7 @@ void main() {
     expect(plane, findsOneWidget);
     expect(map.camera.center, initialCenter);
 
-    await tester.pump(const Duration(seconds: 15));
+    await tester.pump(const Duration(seconds: 30));
     await tester.pump();
     expect(calls, 3);
     expect(
@@ -223,7 +224,7 @@ void main() {
     expect(find.textContaining('0 uçak'), findsOneWidget);
     expect(plane, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 15));
+    await tester.pump(const Duration(seconds: 30));
     expect(calls, 3);
   });
 
@@ -242,7 +243,7 @@ void main() {
     addTearDown(api.close);
     await tester.pumpWidget(
       MaterialApp(
-        home: AircraftMapScreen(api: api, tileProvider: _TestTiles()),
+        home: AircraftMapScreen(api: api, tileProvider: TestTiles()),
       ),
     );
     await tester.pump();
@@ -269,4 +270,140 @@ void main() {
     expect(find.textContaining('1 uçak'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('Tracks a 404 result by callsign and pauses in the background', (
+    tester,
+  ) async {
+    final requests = <Uri>[];
+    final api = AircraftApiClient(
+      client: MockClient((request) async {
+        requests.add(request.url);
+        if (requests.length == 1) {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'error': 'Uçak şu an görünmüyor.',
+                'searchedCallsign': 'THY1865',
+              }),
+            ),
+            404,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'found': true,
+            'aircraft': aircraft(longitude: requests.length == 2 ? 30 : 31),
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AircraftMapScreen.track(
+          flightNumber: 'TK 1865',
+          api: api,
+          tileProvider: TestTiles(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests.single.path, '/api/aircraft/by-flight');
+    expect(requests.single.queryParameters['flightNumber'], 'TK 1865');
+    expect(find.textContaining('Aranan çağrı kodu: THY1865.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('4ba001')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 19));
+    expect(requests, hasLength(1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(requests.last.path, '/api/aircraft/callsign/THY1865');
+    expect(find.byKey(const ValueKey('4ba001')), findsOneWidget);
+    final map = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
+    expect(map.camera.center, const LatLng(41.26, 30));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(minutes: 1));
+    expect(requests, hasLength(2));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(requests, hasLength(3));
+    expect(requests.last.path, '/api/aircraft/callsign/THY1865');
+    expect(map.camera.center, const LatLng(41.26, 31));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'Shares the 429 cooldown across endpoints and honors Retry-After',
+    (tester) async {
+      var requests = 0;
+      final api = AircraftApiClient(
+        client: MockClient((_) async {
+          if (++requests == 1) {
+            return http.Response.bytes(
+              utf8.encode('{"error":"Günlük ADSB.lol kotası doldu."}'),
+              429,
+              headers: {'Retry-After': '240'},
+            );
+          }
+          return snapshot();
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AircraftMapScreen(api: api, tileProvider: TestTiles()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Günlük ADSB.lol kotası doldu.'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (widget) => widget is IconButton && widget.tooltip == 'Yenile',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await expectLater(
+        api.byCallsign('THY1865'),
+        throwsA(
+          isA<AircraftApiException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            429,
+          ),
+        ),
+      );
+
+      final map = tester
+          .widget<FlutterMap>(find.byType(FlutterMap))
+          .mapController!;
+      map.move(const LatLng(40, 28), 8);
+      for (var tick = 0; tick < 7; tick++) {
+        await tester.pump(const Duration(seconds: 30));
+        expect(requests, 1);
+      }
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      expect(requests, 2);
+      expect(
+        find.textContaining('Yenileme geçici olarak duraklatıldı.'),
+        findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

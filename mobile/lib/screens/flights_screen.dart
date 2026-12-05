@@ -37,6 +37,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
   final _to = TextEditingController(text: 'FCO');
   final _dateText = TextEditingController();
   late final FlightApiClient _api;
+  late final _aircraftApi = widget.aircraftApi ?? AircraftApiClient();
   late DateTime _date;
   bool _loading = false;
   String? _error;
@@ -60,6 +61,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
     _to.dispose();
     _dateText.dispose();
     if (widget.api == null) _api.close();
+    if (widget.aircraftApi == null) _aircraftApi.close();
     super.dispose();
   }
 
@@ -131,7 +133,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
       MaterialPageRoute(
         builder: (_) => AircraftMapScreen(
           center: center,
-          api: widget.aircraftApi,
+          api: _aircraftApi,
           tileProvider: widget.tileProvider,
         ),
       ),
@@ -171,7 +173,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
               center: _mapCenter,
               active: ModalRoute.isCurrentOf(context) ?? true,
               onExpand: _openLiveMap,
-              api: widget.aircraftApi,
+              api: _aircraftApi,
               tileProvider: widget.tileProvider,
             ),
           ),
@@ -359,8 +361,11 @@ class _FlightsScreenState extends State<FlightsScreen> {
                         OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  UserFlightsScreen(api: widget.userFlightsApi),
+                              builder: (_) => UserFlightsScreen(
+                                api: widget.userFlightsApi,
+                                aircraftApi: _aircraftApi,
+                                tileProvider: widget.tileProvider,
+                              ),
                             ),
                           ),
                           icon: const Icon(Icons.bookmarks_outlined),

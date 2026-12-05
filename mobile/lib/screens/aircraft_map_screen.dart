@@ -38,6 +38,7 @@ class AircraftMapScreen extends StatefulWidget {
     this.api,
     this.tileProvider,
   }) : onExpand = null,
+       flightNumber = null,
        active = true;
 
   const AircraftMapScreen.preview({
@@ -47,11 +48,21 @@ class AircraftMapScreen extends StatefulWidget {
     required this.active,
     this.api,
     this.tileProvider,
-  });
+  }) : flightNumber = null;
+
+  const AircraftMapScreen.track({
+    super.key,
+    required String this.flightNumber,
+    this.center = istanbulMapCenter,
+    this.api,
+    this.tileProvider,
+  }) : onExpand = null,
+       active = true;
 
   final LatLng center;
   final VoidCallback? onExpand;
   final bool active;
+  final String? flightNumber;
   final AircraftApiClient? api;
   final TileProvider? tileProvider;
 
@@ -60,7 +71,8 @@ class AircraftMapScreen extends StatefulWidget {
 }
 
 class _AircraftMapScreenState extends State<AircraftMapScreen> {
-  static const _refreshInterval = Duration(seconds: 15);
+  static const _nearbyRefresh = Duration(seconds: 30);
+  static const _trackingRefresh = Duration(seconds: 20);
   static const _movementDelay = Duration(milliseconds: 600);
 
   final _map = MapController();
@@ -75,23 +87,32 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   Timer? _nextLoad;
   Completer<void>? _request;
   NearbyAircraftResponse? _result;
+  NearbyAircraft? _trackedAircraft;
+  String? _callsign;
   String? _warning;
   bool _mapReady = false;
   bool _suspended = false;
   bool _loading = true;
   bool get _isPreview => widget.onExpand != null;
+  bool get _isTracking => widget.flightNumber != null;
+  bool get _canLoad => mounted && _mapReady && !_suspended && widget.active;
 
   @override
   void initState() {
     super.initState();
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _suspended =
+        lifecycleState != null && lifecycleState != AppLifecycleState.resumed;
     _lifecycle = AppLifecycleListener(
-      onHide: () {
-        _suspended = true;
-        _cancelLoad();
-      },
-      onShow: () {
-        _suspended = false;
-        _load();
+      onStateChange: (state) {
+        final suspended = state != AppLifecycleState.resumed;
+        if (_suspended == suspended) return;
+        _suspended = suspended;
+        if (suspended) {
+          _cancelLoad();
+        } else {
+          _load();
+        }
       },
     );
   }
@@ -123,18 +144,94 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   }
 
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
-    if (!_mapReady || _suspended || !widget.active) return;
+    if (!_canLoad || _isTracking || _api.rateLimitError != null) return;
     _cancelLoad();
     _nextLoad = Timer(_movementDelay, _load);
   }
 
   Future<void> _load() async {
-    if (!mounted || !_mapReady || _suspended || !widget.active) return;
+    if (!_canLoad) return;
     _cancelLoad();
+    _nextLoad = Timer(_isTracking ? _trackingRefresh : _nearbyRefresh, _load);
+    if (_api.rateLimitError case final error?) {
+      setState(() {
+        _warning = _errorMessage(error);
+        _loading = false;
+      });
+      return;
+    }
     final request = _request = Completer<void>();
-    _nextLoad = Timer(_refreshInterval, _load);
     setState(() => _loading = true);
 
+    try {
+      if (widget.flightNumber case final flightNumber?) {
+        await _updateTrackedFlight(flightNumber, request);
+      } else {
+        final result = await _loadNearby(request.future);
+        if (!mounted || _request != request) return;
+        setState(() {
+          _result = result;
+          _warning = null;
+        });
+      }
+    } on AircraftApiException catch (error) {
+      if (!mounted || _request != request) return;
+      if (_isTracking && error.statusCode == 400) _nextLoad?.cancel();
+      setState(() {
+        if (_isTracking && error.statusCode == 404) {
+          _callsign ??= error.searchedCallsign;
+          _trackedAircraft = null;
+        }
+        _warning = _errorMessage(error);
+      });
+    } finally {
+      if (mounted && _request == request) {
+        _request = null;
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  String _errorMessage(AircraftApiException error) =>
+      switch (error.statusCode) {
+        429 => '${error.message} Yenileme geçici olarak duraklatıldı.',
+        404 when _isTracking => [
+          error.message,
+          if (_callsign case final callsign?) 'Aranan çağrı kodu: $callsign.',
+          'Harfli çağrı kodları sefer numarasından bulunamayabilir.',
+        ].join(' '),
+        _ => error.message,
+      };
+
+  Future<void> _updateTrackedFlight(
+    String flightNumber,
+    Completer<void> request,
+  ) async {
+    final callsign = _callsign;
+    final NearbyAircraft aircraft;
+    final String searchedCallsign;
+    if (callsign == null) {
+      final result = await _api.byFlight(
+        flightNumber,
+        abortTrigger: request.future,
+      );
+      aircraft = result.aircraft;
+      searchedCallsign = result.searchedCallsign;
+    } else {
+      aircraft = await _api.byCallsign(callsign, abortTrigger: request.future);
+      searchedCallsign = callsign;
+    }
+    if (!mounted || _request != request) return;
+    final position = LatLng(aircraft.latitude, aircraft.longitude);
+    _map.move(position, _map.camera.zoom);
+    setState(() {
+      _callsign = searchedCallsign;
+      _trackedAircraft = aircraft;
+      _warning = null;
+    });
+  }
+
+  Future<NearbyAircraftResponse> _loadNearby(Future<void> abortTrigger) {
     final camera = _map.camera;
     final center = camera.center;
     final bounds = camera.visibleBounds;
@@ -147,27 +244,12 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
     ].map((corner) => distance(center, corner)).reduce(math.max);
     final radiusNm = (meters / 1852).ceil().clamp(1, 250);
 
-    try {
-      final result = await _api.nearby(
-        latitude: center.latitude.clamp(-90.0, 90.0),
-        longitude: (center.longitude + 180) % 360 - 180,
-        radiusNm: radiusNm,
-        abortTrigger: request.future,
-      );
-      if (!mounted || _request != request) return;
-      setState(() {
-        _result = result;
-        _warning = null;
-      });
-    } on AircraftApiException catch (error) {
-      if (!mounted || _request != request) return;
-      setState(() => _warning = error.message);
-    } finally {
-      if (mounted && _request == request) {
-        _request = null;
-        setState(() => _loading = false);
-      }
-    }
+    return _api.nearby(
+      latitude: center.latitude.clamp(-90.0, 90.0),
+      longitude: (center.longitude + 180) % 360 - 180,
+      radiusNm: radiusNm,
+      abortTrigger: abortTrigger,
+    );
   }
 
   Marker _marker(NearbyAircraft aircraft) {
@@ -240,6 +322,17 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   }
 
   String _summary(NearbyAircraftResponse? result) {
+    if (_isTracking) {
+      final aircraft = _trackedAircraft;
+      if (aircraft == null) return 'Uçak aranıyor…';
+      final status = aircraft.onGround ? 'Yerde' : 'Havada';
+      final altitude = aircraft.altitudeFeet;
+      return [
+        aircraft.label,
+        status,
+        if (altitude != null) '$altitude ft',
+      ].join(' · ');
+    }
     if (result == null) return 'Uçak verisi bekleniyor…';
     if (_isPreview) return '${result.count} uçak';
     final time = result.fetchedAt.toLocal().toIso8601String().substring(11, 19);
@@ -249,6 +342,9 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   @override
   Widget build(BuildContext context) {
     final result = _result;
+    final trackedAircraft = _trackedAircraft;
+    final aircraft = _isTracking ? [?trackedAircraft] : result?.aircraft ?? [];
+    final hasResult = _isTracking ? trackedAircraft != null : result != null;
     final warning = _warning;
     final colors = Theme.of(context).colorScheme;
 
@@ -274,7 +370,7 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
           ),
           children: [
             _tiles,
-            MarkerLayer(markers: result?.aircraft.map(_marker).toList() ?? []),
+            MarkerLayer(markers: aircraft.map(_marker).toList()),
           ],
         ),
         if (widget.onExpand case final onExpand?)
@@ -295,19 +391,16 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
           right: 4,
           child: Align(
             alignment: Alignment.centerRight,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                backgroundColor: colors.surface,
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              onPressed: () => launchUrl(
-                Uri.parse('https://www.openstreetmap.org/copyright'),
-              ),
-              child: const Text(
-                '© OpenStreetMap contributors',
-                textAlign: TextAlign.center,
-              ),
+            child: Wrap(
+              spacing: 4,
+              alignment: WrapAlignment.end,
+              children: [
+                _attribution('ADSB.lol', 'https://www.adsb.lol/'),
+                _attribution(
+                  '© OpenStreetMap contributors',
+                  'https://www.openstreetmap.org/copyright',
+                ),
+              ],
             ),
           ),
         ),
@@ -319,7 +412,7 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (result != null || warning == null)
+                if (hasResult || warning == null)
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(10),
@@ -334,9 +427,9 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
                       child: Semantics(
                         liveRegion: true,
                         child: Text(
-                          result == null
-                              ? warning
-                              : '$warning Son alınan veriler gösteriliyor.',
+                          hasResult
+                              ? '$warning Son alınan veriler gösteriliyor.'
+                              : warning,
                           style: TextStyle(color: colors.onErrorContainer),
                         ),
                       ),
@@ -368,11 +461,13 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Canlı harita'),
+        title: Text(widget.flightNumber ?? 'Canlı harita'),
         actions: [
           IconButton(
             tooltip: 'Yenile',
-            onPressed: !_mapReady || _loading ? null : _load,
+            onPressed: !_mapReady || _loading || _api.rateLimitError != null
+                ? null
+                : _load,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -380,6 +475,16 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
       body: SafeArea(child: content),
     );
   }
+
+  Widget _attribution(String label, String url) => TextButton(
+    style: TextButton.styleFrom(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+    ),
+    onPressed: () => launchUrl(Uri.parse(url)),
+    child: Text(label, textAlign: TextAlign.center),
+  );
 }
 
 class _AircraftLegend extends StatelessWidget {

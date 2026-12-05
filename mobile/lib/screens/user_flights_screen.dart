@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 
 import '../models/flight_search_response.dart';
 import '../models/user_flight.dart';
+import '../services/aircraft_api_client.dart';
 import '../services/user_flights_api_client.dart';
 import 'account_screen.dart';
+import 'aircraft_map_screen.dart';
 
 class UserFlightsScreen extends StatefulWidget {
-  const UserFlightsScreen({super.key, this.api});
+  const UserFlightsScreen({
+    super.key,
+    this.api,
+    this.aircraftApi,
+    this.tileProvider,
+  });
 
   final UserFlightsApiClient? api;
+  final AircraftApiClient? aircraftApi;
+  final TileProvider? tileProvider;
 
   @override
   State<UserFlightsScreen> createState() => _UserFlightsScreenState();
@@ -101,6 +111,18 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
       ? 'Saat bilgisi yok'
       : '${displayDate(time)} · ${displayTime(time)}';
 
+  void _track(UserFlight flight) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AircraftMapScreen.track(
+          flightNumber: flight.flightNumber,
+          api: widget.aircraftApi,
+          tileProvider: widget.tileProvider,
+        ),
+      ),
+    );
+  }
+
   Widget _flightCard(UserFlight flight) {
     final price = flight.price;
     final currency = flight.currency;
@@ -125,6 +147,17 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
               tooltip: '${flight.flightNumber} seferini sil',
               onPressed: _busy ? null : () => _delete(flight),
               icon: const Icon(Icons.delete_outline),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8, bottom: 4),
+              child: TextButton.icon(
+                onPressed: _busy ? null : () => _track(flight),
+                icon: const Icon(Icons.my_location),
+                label: const Text('Canlı takip et'),
+              ),
             ),
           ),
         ],

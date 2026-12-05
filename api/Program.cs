@@ -168,7 +168,8 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddCors(options => options.AddPolicy("FlutterLocal", policy => policy
         .WithOrigins("http://localhost:7357")
         .WithMethods("GET", "POST", "DELETE")
-        .WithHeaders("Authorization", "Content-Type")));
+        .WithHeaders("Authorization", "Content-Type")
+        .WithExposedHeaders("Retry-After")));
 }
 
 var app = builder.Build();

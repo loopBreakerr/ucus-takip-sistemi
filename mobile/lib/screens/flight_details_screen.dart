@@ -45,8 +45,9 @@ class _FlightDetailsScreenState extends State<FlightDetailsScreen> {
         await _saveFlight();
       } on UserFlightsApiException catch (error) {
         if (error.statusCode != 401) rethrow;
-        if (!mounted || await AccountScreen.signIn(context) != true || !mounted)
-          return;
+        if (!mounted) return;
+        final signedIn = await AccountScreen.signIn(context);
+        if (signedIn != true || !mounted) return;
         await _saveFlight();
       }
       _showMessage('Sefer Uçuşlarım listene eklendi.');

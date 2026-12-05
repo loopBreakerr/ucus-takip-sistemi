@@ -216,7 +216,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(visibleMap().options.initialCenter, rome);
     final calls = mapRequests.length;
-    await tester.pump(const Duration(seconds: 15));
+    await tester.pump(const Duration(seconds: 30));
     await tester.pump();
     expect(mapRequests.length, calls + 1);
 

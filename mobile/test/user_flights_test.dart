@@ -7,7 +7,10 @@ import 'package:http/testing.dart';
 import 'package:ucus_takip_mobile/models/flight_search_response.dart';
 import 'package:ucus_takip_mobile/screens/flight_details_screen.dart';
 import 'package:ucus_takip_mobile/screens/user_flights_screen.dart';
+import 'package:ucus_takip_mobile/services/aircraft_api_client.dart';
 import 'package:ucus_takip_mobile/services/user_flights_api_client.dart';
+
+import 'aircraft_map_test.dart' show TestTiles, aircraft;
 
 void main() {
   testWidgets('Saves airport-local times and shows the duplicate error', (
@@ -71,77 +74,103 @@ void main() {
     expect(requests, 2);
   });
 
-  testWidgets(
-    'Shows the API list in order and deletes by ID after confirmation',
-    (tester) async {
-      final methods = <String>[];
-      final api = UserFlightsApiClient(
-        readToken: () async => 'session',
-        client: MockClient((request) async {
-          expect(request.headers['authorization'], 'Bearer session');
-          methods.add(request.method);
-          if (request.method == 'DELETE') {
-            expect(request.url.path, '/api/userflights/41');
-            return http.Response('', 204);
-          }
-          expect(request.url.path, '/api/userflights');
-          return http.Response.bytes(
-            utf8.encode(
-              jsonEncode([
-                {
-                  'id': 41,
-                  'flightNumber': 'TK1865',
-                  'airline': 'Türk Hava Yolları',
-                  'from': 'IST',
-                  'to': 'FCO',
-                  'departureTime': '2026-12-05T23:30:00',
-                  'arrivalTime': '2026-12-06T01:00:00',
-                  'price': null,
-                  'currency': null,
-                },
-                {
-                  'id': 12,
-                  'flightNumber': 'LH123',
-                  'airline': 'Lufthansa',
-                  'from': 'FRA',
-                  'to': 'IST',
-                  'departureTime': '2026-12-06T09:00:00',
-                  'arrivalTime': '2026-12-06T13:00:00',
-                  'price': 160,
-                  'currency': 'EUR',
-                },
-              ]),
-            ),
-            200,
-          );
-        }),
-      );
-      addTearDown(api.close);
-      await tester.pumpWidget(MaterialApp(home: UserFlightsScreen(api: api)));
-      await tester.pumpAndSettle();
-      final first = find.text('TK1865 · IST → FCO');
-      final second = find.text('LH123 · FRA → IST');
-      expect(
-        tester.getTopLeft(first).dy,
-        lessThan(tester.getTopLeft(second).dy),
-      );
+  testWidgets('Shows flights in order, opens tracking and confirms deletion', (
+    tester,
+  ) async {
+    final methods = <String>[];
+    final aircraftApi = AircraftApiClient(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/aircraft/by-flight');
+        expect(request.url.queryParameters['flightNumber'], 'TK1865');
+        return http.Response(
+          jsonEncode({
+            'found': true,
+            'searchedCallsign': 'THY1865',
+            'aircraft': aircraft(altitude: 24000),
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(aircraftApi.close);
+    final api = UserFlightsApiClient(
+      readToken: () async => 'session',
+      client: MockClient((request) async {
+        expect(request.headers['authorization'], 'Bearer session');
+        methods.add(request.method);
+        if (request.method == 'DELETE') {
+          expect(request.url.path, '/api/userflights/41');
+          return http.Response('', 204);
+        }
+        expect(request.url.path, '/api/userflights');
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode([
+              {
+                'id': 41,
+                'flightNumber': 'TK1865',
+                'airline': 'Türk Hava Yolları',
+                'from': 'IST',
+                'to': 'FCO',
+                'departureTime': '2026-12-05T23:30:00',
+                'arrivalTime': '2026-12-06T01:00:00',
+                'price': null,
+                'currency': null,
+              },
+              {
+                'id': 12,
+                'flightNumber': 'LH123',
+                'airline': 'Lufthansa',
+                'from': 'FRA',
+                'to': 'IST',
+                'departureTime': '2026-12-06T09:00:00',
+                'arrivalTime': '2026-12-06T13:00:00',
+                'price': 160,
+                'currency': 'EUR',
+              },
+            ]),
+          ),
+          200,
+        );
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UserFlightsScreen(
+          api: api,
+          aircraftApi: aircraftApi,
+          tileProvider: TestTiles(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = find.text('TK1865 · IST → FCO');
+    final second = find.text('LH123 · FRA → IST');
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(second).dy));
 
-      final delete = find.byTooltip('TK1865 seferini sil');
-      await tester.tap(delete);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Vazgeç'));
-      await tester.pumpAndSettle();
-      expect(methods, ['GET']);
+    await tester.tap(find.text('Canlı takip et').first);
+    await tester.pumpAndSettle();
+    expect(find.text('TK1865'), findsOneWidget);
+    expect(find.byKey(const ValueKey('4ba001')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
-      await tester.tap(delete);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sil'));
-      await tester.pumpAndSettle();
-      expect(methods, ['GET', 'DELETE']);
-      expect(first, findsNothing);
-      expect(second, findsOneWidget);
-    },
-  );
+    final delete = find.byTooltip('TK1865 seferini sil');
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
+    expect(methods, ['GET']);
+
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sil'));
+    await tester.pumpAndSettle();
+    expect(methods, ['GET', 'DELETE']);
+    expect(first, findsNothing);
+    expect(second, findsOneWidget);
+  });
 
   testWidgets('Prompts for sign-in without requesting a guest list', (
     tester,
