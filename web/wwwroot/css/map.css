@@ -66,6 +66,15 @@
   text-overflow: ellipsis;
 }
 
+/* Arama sonucu mesajları dar ekranda kesilmesin. */
+.map-alert-slot .alert.is-wrap {
+  white-space: normal;
+}
+
+.map-search {
+  max-width: 22rem;
+}
+
 /* Ayrıntı paneli */
 .map-panel {
   min-height: 8rem;

@@ -10,6 +10,13 @@
 
 <h1 class="h3 mb-3">Canlı Harita</h1>
 
+<form id="map-search" class="map-search d-flex gap-2 mb-2" role="search" novalidate>
+    <input id="map-search-input" type="search" class="form-control form-control-sm" maxlength="10"
+           placeholder="Çağrı kodu, ör. THY661" aria-label="Çağrı kodu"
+           autocomplete="off" autocapitalize="characters" spellcheck="false" />
+    <button type="submit" class="btn btn-sm btn-primary">Ara</button>
+</form>
+
 <div class="map-status d-flex flex-wrap align-items-center gap-3 mb-2">
     <span><strong id="map-count">—</strong> uçak</span>
     <span class="text-muted">son güncelleme: <span id="map-updated">—</span></span>
@@ -31,6 +38,8 @@
     <div class="col-lg-9">
         <div id="map" class="map-canvas"
              data-url="@Url.Action("Aircraft", "Map")"
+             data-callsign-url="@Url.Action("Callsign", "Map")"
+             data-flight-url="@Url.Action("Flight", "Map")"
              data-lat="41.26" data-lon="28.74" data-zoom="8"></div>
     </div>
 
@@ -48,6 +57,10 @@
                 </div>
                 <div id="panel-missing" class="alert alert-warning small py-1 px-2 m-2 mb-0 d-none" role="status">
                     Bu uçak şu an görünmüyor.
+                </div>
+                <div id="panel-tracking" class="px-3 pt-2 small d-none">
+                    <div id="panel-tracking-text" class="text-muted"></div>
+                    <button type="button" id="panel-resume" class="btn btn-sm btn-outline-primary mt-1 d-none">Takibe dön</button>
                 </div>
                 <dl id="panel-fields" class="row gx-2 mb-0 small p-3">
                     <dt class="col-5">Durum</dt>
