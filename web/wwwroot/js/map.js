@@ -10,6 +10,7 @@
     const $updated = document.getElementById('map-updated');
     const $loading = document.getElementById('map-loading');
     const $alert = document.getElementById('map-alert');
+    const $retry = document.getElementById('map-retry');
 
     const $panelCol = document.getElementById('map-panel-col');
     const $panel = document.getElementById('map-panel');
@@ -41,6 +42,7 @@
     let fatalMessage = null;
     let lookupFailed = false;   // arama/takip sorgusu sunucuya ya da veri servisine ulaşamadı
     let searchMessage = null;   // bulunamadı / geçersiz arama mesajı
+    let rateLimitMessage = null; // doluysa istek sınırı molası var (otomatik istek gitmez)
 
     function updateAlert() {
         let text = null;
@@ -48,6 +50,9 @@
         let wrap = false;
         if (fatalMessage) {
             text = fatalMessage;
+        } else if (rateLimitMessage) {
+            text = rateLimitMessage;
+            wrap = true;
         } else if (loadFailed || lookupFailed) {
             text = 'Uçak verisine şu an ulaşılamıyor.';
         } else if (searchMessage) {
@@ -62,6 +67,7 @@
         $alert.classList.add(kind);
         $alert.classList.toggle('is-wrap', wrap);
         $alert.classList.toggle('invisible', text === null);
+        $retry.classList.toggle('d-none', rateLimitMessage === null);
         $alert.textContent = text === null ? ' ' : text;
     }
 
@@ -79,8 +85,13 @@
     const FLIGHT_NOT_FOUND = 'Bu sefer şu an havada görünmüyor. Yalnızca havada olan seferler izlenebilir.';
     const MISSING_TEXT = 'Bu uçak şu an görünmüyor.';
     const LOST_TEXT = 'Uçak artık görünmüyor (inmiş olabilir).';
-    const REFRESH_MS = 15000;      // otomatik yenileme
-    const MOVE_DEBOUNCE_MS = 600;  // kaydırma/yakınlaştırma sonrası bekleme
+    const RATE_LIMIT_TEXT = 'Uçak verisi günlük istek sınırına ulaştı, daha sonra tekrar deneyin.';
+    // İstek aralıkları: veri kaynağının günlük kotası sınırlı, sıklığı buradan ayarlayın.
+    const REFRESH_MS = 30000;                 // haritanın otomatik yenilemesi
+    const TRACKING_NEARBY_MS = 60000;         // takip modunda haritadaki genel yenileme
+    const TRACK_MS = 20000;                   // takip edilen uçağın çağrı koduyla sorgulanması
+    const RATE_LIMIT_PAUSE_MS = 5 * 60000;    // istek sınırına ulaşılınca otomatik yenileme molası
+    const MOVE_DEBOUNCE_MS = 600;             // kaydırma/yakınlaştırma sonrası bekleme
     const MIN_DIST_NM = 1;
     const MAX_DIST_NM = 250;
     const METERS_PER_NM = 1852;
@@ -116,6 +127,7 @@
     let tracked = null;        // arama ile bulunan uçağın takibi: { callsign, hex, following, lost }
     let trackTimer = null;
     let lastTrackAt = 0;
+    let pendingSearch = null;  // sonra yapılacak arama: { value, byFlight } (sekme gizli ya da istek sınırı)
 
     // ---- Simge ve metinler -------------------------------------------------
 
@@ -284,8 +296,9 @@
         $panelTracking.classList.toggle('d-none', tracked === null);
         if (tracked === null) return;
         if (!tracked.following) $panelTrackingText.textContent = 'Takip durduruldu: harita elle kaydırıldı.';
+        else if (rateLimitMessage) $panelTrackingText.textContent = 'Güncelleme duraklatıldı (istek sınırı).';
         else if (tracked.lost) $panelTrackingText.textContent = 'Yeniden görünürse takip sürer.';
-        else $panelTrackingText.textContent = 'Takip ediliyor (15 saniyede bir güncellenir).';
+        else $panelTrackingText.textContent = 'Takip ediliyor (' + TRACK_MS / 1000 + ' saniyede bir güncellenir).';
         $panelResume.classList.toggle('d-none', tracked.following);
     }
 
@@ -400,11 +413,13 @@
     function startTracking(a, callsign) {
         stopTracking();
         tracked = { callsign: callsign, hex: null, following: true, lost: false };
+        lastLoadZoom = null; // yeni yere atlayınca haritadaki uçaklar bir kez yüklensin
         map.setView([a.latitude, a.longitude], SEARCH_ZOOM);
         applyTracked(a);
         revealPanel();
         lastTrackAt = Date.now();
         scheduleTrack();
+        scheduleRefresh(); // takip modunda genel yenileme seyrekleşir
     }
 
     function stopTracking() {
@@ -413,22 +428,27 @@
         lookupFailed = false;
         updateTrackingUi();
         updateAlert();
+        scheduleRefresh();
     }
 
     function scheduleTrack() {
         clearTimeout(trackTimer);
-        if (!tracked || document.hidden) return;
-        trackTimer = setTimeout(refreshTracked, REFRESH_MS);
+        if (!tracked || document.hidden || rateLimitMessage) return;
+        trackTimer = setTimeout(refreshTracked, TRACK_MS);
     }
 
     // Görünür alandan bağımsız: uçak çağrı koduyla yeniden sorgulanır.
     async function refreshTracked() {
         clearTimeout(trackTimer);
         const mine = tracked;
-        if (!mine) return;
+        if (!mine || document.hidden || rateLimitMessage) return;
         lastTrackAt = Date.now();
 
         const result = await fetchJson(callsignUrl + '?callsign=' + encodeURIComponent(mine.callsign));
+        if (result.status === 429) {
+            enterRateLimit(result.data);
+            return;
+        }
         if (tracked !== mine) return; // bu arada takip bitti ya da değişti
 
         if (result.status === 200 && hasPosition(result.data)) {
@@ -459,6 +479,7 @@
         if (!tracked) return;
         tracked.following = true;
         updateTrackingUi();
+        lastLoadZoom = null; // elle kaydırılan yerden geri dönülüyor: bir kez yükle
         const entry = markers.get(tracked.hex);
         if (entry) map.panTo(entry.marker.getLatLng());
         refreshTracked();
@@ -469,6 +490,7 @@
     // byFlight: sefer numarasıyla (?flight=), aksi halde çağrı koduyla arar.
     async function search(value, byFlight) {
         const mine = ++searchSequence;
+        pendingSearch = null;
         const address = byFlight
             ? flightUrl + '?flightNumber=' + encodeURIComponent(value)
             : callsignUrl + '?callsign=' + encodeURIComponent(value);
@@ -481,6 +503,16 @@
         const result = await fetchJson(address);
         if (mine !== searchSequence) return; // daha yeni bir arama var
         setLoading(controller !== null);
+
+        if (result.status === 429) {
+            pendingSearch = { value: value, byFlight: byFlight }; // sınır açılınca yeniden denenir
+            enterRateLimit(result.data);
+            return;
+        }
+
+        // Veri servisi cevap verdiyse istek sınırı molası biter.
+        const resumed = rateLimitMessage !== null && (result.status === 200 || result.status === 404);
+        if (resumed) clearRateLimit();
 
         if (result.status === 200 && hasPosition(result.data)) {
             const a = result.data.aircraft;
@@ -495,6 +527,10 @@
             lookupFailed = true;
         }
         updateAlert();
+        if (resumed) {
+            scheduleTrack();
+            scheduleRefresh();
+        }
     }
 
     $search.addEventListener('submit', function (e) {
@@ -534,27 +570,83 @@
         };
     }
 
+    // ---- İstek sınırı (429) ------------------------------------------------
+
+    let rateLimitTimer = null;
+    let rateLimitedUntil = 0;
+
+    // Otomatik istekler durur; süre dolunca ya da "Şimdi dene" ile bir kez daha denenir.
+    function enterRateLimit(body) {
+        rateLimitMessage = (body && body.error) || RATE_LIMIT_TEXT;
+        rateLimitedUntil = Date.now() + RATE_LIMIT_PAUSE_MS;
+        loadFailed = false;
+        lookupFailed = false;
+        clearTimeout(refreshTimer);
+        clearTimeout(moveTimer);
+        clearTimeout(trackTimer);
+        clearTimeout(rateLimitTimer);
+        rateLimitTimer = setTimeout(retryNow, RATE_LIMIT_PAUSE_MS);
+        updateTrackingUi();
+        updateAlert();
+    }
+
+    function clearRateLimit() {
+        clearTimeout(rateLimitTimer);
+        rateLimitMessage = null;
+        updateTrackingUi();
+        updateAlert();
+    }
+
+    function retryNow() {
+        clearRateLimit();
+        if (!document.hidden) resumeRequests(true); // gizliyse sekme görünür olunca sürer
+    }
+
+    // Bekleyen aramayı, takibi ve haritayı sürdürür. now: veri taze olsa da hemen sorgula.
+    function resumeRequests(now) {
+        if (pendingSearch) search(pendingSearch.value, pendingSearch.byFlight);
+        if (tracked) {
+            if (now || Date.now() - lastTrackAt >= TRACK_MS) refreshTracked();
+            else scheduleTrack();
+        }
+        if (now || Date.now() - lastLoadAt >= refreshInterval()) load();
+        else scheduleRefresh();
+    }
+
+    $retry.addEventListener('click', retryNow);
+
     // ---- Yükleme -----------------------------------------------------------
 
     let controller = null;
     let lastLoadAt = 0; // son isteğin başladığı an (ms)
     let refreshTimer = null;
     let moveTimer = null;
+    let lastLoadZoom = null; // son yüklemedeki yakınlık
 
     function setLoading(on) {
         $loading.classList.toggle('d-none', !on);
     }
 
+    function refreshInterval() {
+        return tracked ? TRACKING_NEARBY_MS : REFRESH_MS;
+    }
+
     function scheduleRefresh() {
         clearTimeout(refreshTimer);
-        if (document.hidden) return; // sekme gizliyken yenileme durur
-        refreshTimer = setTimeout(load, REFRESH_MS);
+        if (document.hidden || rateLimitMessage) return; // sekme gizliyken ve sınırda yenileme durur
+        refreshTimer = setTimeout(load, Math.max(0, refreshInterval() - (Date.now() - lastLoadAt)));
     }
 
     async function load() {
         clearTimeout(refreshTimer);
+        if (document.hidden) {
+            lastLoadAt = 0; // görünür olunca hemen yükle
+            return;
+        }
+        if (rateLimitMessage) return;
         if (controller) controller.abort(); // en son istek geçerli
         lastLoadAt = Date.now();
+        lastLoadZoom = map.getZoom();
         const mine = new AbortController();
         controller = mine;
         setLoading(true);
@@ -570,6 +662,10 @@
                 headers: { 'Accept': 'application/json' }
             });
             const data = await response.json().catch(function () { return null; });
+            if (response.status === 429) {
+                enterRateLimit(data);
+                return;
+            }
             if (!response.ok || !data || !Array.isArray(data.aircraft)) {
                 throw new Error('Geçersiz cevap (' + response.status + ')');
             }
@@ -593,7 +689,9 @@
     }
 
     // Kaydırma/yakınlaştırma bitince kısa bir beklemeden sonra yeniden yükle (her harekette istek atma).
+    // Takipte haritayı uçağa kaydırmak yükleme başlatmaz (yoksa seyrek yenileme anlamsız kalır).
     map.on('moveend', function () {
+        if (tracked && tracked.following && map.getZoom() === lastLoadZoom) return;
         clearTimeout(moveTimer);
         moveTimer = setTimeout(load, MOVE_DEBOUNCE_MS);
     });
@@ -606,28 +704,25 @@
             return;
         }
 
-        if (tracked) {
-            if (Date.now() - lastTrackAt >= REFRESH_MS) refreshTracked();
-            else scheduleTrack();
+        if (rateLimitMessage) {
+            if (Date.now() >= rateLimitedUntil) retryNow();
+            return;
         }
 
-        if (Date.now() - lastLoadAt >= REFRESH_MS) {
-            load(); // veri eskidiyse hemen yenile
-        } else {
-            scheduleRefresh(); // taze veri var: yalnızca sayacı yeniden başlat
-        }
+        resumeRequests(false); // veri eskidiyse hemen yenile, tazeyse yalnızca sayacı başlat
     });
 
     updateAlert();
-    load();
 
     const params = new URLSearchParams(window.location.search);
     const flightParam = (params.get('flight') || '').trim();
     const callsignParam = normalizeCode(params.get('callsign'));
     if (callsignParam) {
         $searchInput.value = callsignParam;
-        search(callsignParam, false);
+        pendingSearch = { value: callsignParam, byFlight: false };
     } else if (flightParam) {
-        search(flightParam, true);
+        pendingSearch = { value: flightParam, byFlight: true };
     }
+
+    if (!document.hidden) resumeRequests(true); // arka planda açılan sekme görünene dek bekler
 })();

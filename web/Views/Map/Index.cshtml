@@ -30,8 +30,9 @@
 </div>
 
 @* Uyarılar için sabit yer: görünür/gizli olması haritayı kaydırmaz. *@
-<div class="map-alert-slot mb-2">
-    <div id="map-alert" class="alert alert-danger small py-1 px-2 mb-0 invisible" role="alert">&nbsp;</div>
+<div class="map-alert-slot d-flex align-items-start gap-2 mb-2">
+    <div id="map-alert" class="alert alert-danger small py-1 px-2 mb-0 flex-grow-1 invisible" role="alert">&nbsp;</div>
+    <button type="button" id="map-retry" class="btn btn-sm btn-outline-danger text-nowrap flex-shrink-0 d-none">Şimdi dene</button>
 </div>
 
 <div class="row g-3">
