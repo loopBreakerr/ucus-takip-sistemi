@@ -4,7 +4,16 @@ import 'package:flutter/services.dart';
 import '../services/account_api_client.dart';
 
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key});
+  const AccountScreen({super.key, this.returnAfterLogin = false});
+
+  final bool returnAfterLogin;
+
+  static Future<bool?> signIn(BuildContext context) => Navigator.of(context)
+      .push<bool>(
+        MaterialPageRoute(
+          builder: (_) => const AccountScreen(returnAfterLogin: true),
+        ),
+      );
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -90,6 +99,10 @@ class _AccountScreenState extends State<AccountScreen> {
       } else {
         final account = await _api.login(email, password);
         if (!mounted) return;
+        if (widget.returnAfterLogin) {
+          Navigator.of(context).pop(true);
+          return;
+        }
         _password.clear();
         setState(() {
           _account = account;

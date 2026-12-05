@@ -6,11 +6,13 @@ import '../models/airport_coordinates.dart';
 import '../models/flight_search_response.dart';
 import '../services/aircraft_api_client.dart';
 import '../services/flight_api_client.dart';
+import '../services/user_flights_api_client.dart';
 import '../widgets/flight_card.dart';
 import '../widgets/flight_source_badge.dart';
 import 'account_screen.dart';
 import 'aircraft_map_screen.dart';
 import 'flight_details_screen.dart';
+import 'user_flights_screen.dart';
 
 class FlightsScreen extends StatefulWidget {
   const FlightsScreen({
@@ -18,10 +20,12 @@ class FlightsScreen extends StatefulWidget {
     this.api,
     this.aircraftApi,
     this.tileProvider,
+    this.userFlightsApi,
   });
   final FlightApiClient? api;
   final AircraftApiClient? aircraftApi;
   final TileProvider? tileProvider;
+  final UserFlightsApiClient? userFlightsApi;
 
   @override
   State<FlightsScreen> createState() => _FlightsScreenState();
@@ -352,6 +356,17 @@ class _FlightsScreenState extends State<FlightsScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  UserFlightsScreen(api: widget.userFlightsApi),
+                            ),
+                          ),
+                          icon: const Icon(Icons.bookmarks_outlined),
+                          label: const Text('Uçuşlarım'),
+                        ),
+                        const SizedBox(height: 8),
                         _buildSearchForm(),
                         const SizedBox(height: 14),
                         if (_error != null)
@@ -449,6 +464,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
                               to: result.to,
                               sourceLabel: sourceLabel,
                               isSimulated: result.isSimulated,
+                              userFlightsApi: widget.userFlightsApi,
                             ),
                           ),
                         ),

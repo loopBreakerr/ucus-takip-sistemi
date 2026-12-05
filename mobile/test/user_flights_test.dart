@@ -1,0 +1,159 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:ucus_takip_mobile/models/flight_search_response.dart';
+import 'package:ucus_takip_mobile/screens/flight_details_screen.dart';
+import 'package:ucus_takip_mobile/screens/user_flights_screen.dart';
+import 'package:ucus_takip_mobile/services/user_flights_api_client.dart';
+
+void main() {
+  testWidgets('Saves airport-local times and shows the duplicate error', (
+    tester,
+  ) async {
+    var requests = 0;
+    final api = UserFlightsApiClient(
+      readToken: () async => 'session',
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/userflights');
+        expect(request.headers['authorization'], 'Bearer session');
+        expect(jsonDecode(request.body), {
+          'flightNumber': 'TK 1865',
+          'airline': 'Türk Hava Yolları',
+          'from': 'IST',
+          'to': 'FCO',
+          'departureTime': '2026-12-05T23:30:00',
+          'arrivalTime': '2026-12-06T01:00:00',
+          'price': 100.5,
+          'currency': 'EUR',
+        });
+        return ++requests == 1
+            ? http.Response('{}', 201)
+            : http.Response.bytes(
+                utf8.encode('{"error":"Sefer zaten listende."}'),
+                409,
+              );
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FlightDetailsScreen(
+          flight: FlightOffer(
+            flightNumber: 'TK 1865',
+            airline: 'Türk Hava Yolları',
+            departureTime: DateTime(2026, 12, 5, 23, 30),
+            arrivalTime: DateTime(2026, 12, 6, 1),
+            durationMinutes: 90,
+            price: 100.5,
+            currency: 'EUR',
+            isSimulated: false,
+          ),
+          from: 'IST',
+          to: 'FCO',
+          sourceLabel: null,
+          isSimulated: false,
+          userFlightsApi: api,
+        ),
+      ),
+    );
+
+    final save = find.text('Uçuşlarıma ekle');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Sefer Uçuşlarım listene eklendi.'), findsOneWidget);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Sefer zaten listende.'), findsOneWidget);
+    expect(requests, 2);
+  });
+
+  testWidgets(
+    'Shows the API list in order and deletes by ID after confirmation',
+    (tester) async {
+      final methods = <String>[];
+      final api = UserFlightsApiClient(
+        readToken: () async => 'session',
+        client: MockClient((request) async {
+          expect(request.headers['authorization'], 'Bearer session');
+          methods.add(request.method);
+          if (request.method == 'DELETE') {
+            expect(request.url.path, '/api/userflights/41');
+            return http.Response('', 204);
+          }
+          expect(request.url.path, '/api/userflights');
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode([
+                {
+                  'id': 41,
+                  'flightNumber': 'TK1865',
+                  'airline': 'Türk Hava Yolları',
+                  'from': 'IST',
+                  'to': 'FCO',
+                  'departureTime': '2026-12-05T23:30:00',
+                  'arrivalTime': '2026-12-06T01:00:00',
+                  'price': null,
+                  'currency': null,
+                },
+                {
+                  'id': 12,
+                  'flightNumber': 'LH123',
+                  'airline': 'Lufthansa',
+                  'from': 'FRA',
+                  'to': 'IST',
+                  'departureTime': '2026-12-06T09:00:00',
+                  'arrivalTime': '2026-12-06T13:00:00',
+                  'price': 160,
+                  'currency': 'EUR',
+                },
+              ]),
+            ),
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(MaterialApp(home: UserFlightsScreen(api: api)));
+      await tester.pumpAndSettle();
+      final first = find.text('TK1865 · IST → FCO');
+      final second = find.text('LH123 · FRA → IST');
+      expect(
+        tester.getTopLeft(first).dy,
+        lessThan(tester.getTopLeft(second).dy),
+      );
+
+      final delete = find.byTooltip('TK1865 seferini sil');
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+      expect(methods, ['GET']);
+
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sil'));
+      await tester.pumpAndSettle();
+      expect(methods, ['GET', 'DELETE']);
+      expect(first, findsNothing);
+      expect(second, findsOneWidget);
+    },
+  );
+
+  testWidgets('Prompts for sign-in without requesting a guest list', (
+    tester,
+  ) async {
+    final api = UserFlightsApiClient(
+      readToken: () async => null,
+      client: MockClient((_) async => fail('Guest list must not be requested')),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(MaterialApp(home: UserFlightsScreen(api: api)));
+    await tester.pumpAndSettle();
+    expect(find.text('Giriş yap'), findsOneWidget);
+    expect(find.text('Uçuşların için giriş yap.'), findsOneWidget);
+  });
+}

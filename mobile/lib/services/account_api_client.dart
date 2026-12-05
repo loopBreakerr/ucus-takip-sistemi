@@ -37,8 +37,10 @@ class AccountApiClient {
 
   final _http = http.Client();
 
+  static Future<String?> readSessionToken() => _storage.read(key: _tokenKey);
+
   Future<Account?> restore() async {
-    final token = await _storage.read(key: _tokenKey);
+    final token = await readSessionToken();
     if (token == null) return null;
     try {
       final response = await _request('GET', 'me', token: token);
@@ -72,7 +74,7 @@ class AccountApiClient {
   Future<void> logout() => _storage.delete(key: _tokenKey);
 
   Future<List<Account>> users() async {
-    final token = await _storage.read(key: _tokenKey);
+    final token = await readSessionToken();
     if (token == null) {
       throw const AccountApiException('Yeniden giriş yap.', 401);
     }
