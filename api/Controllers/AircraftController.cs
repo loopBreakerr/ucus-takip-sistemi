@@ -20,12 +20,14 @@ public class AircraftController(NearbyAircraftService nearbyService) : Controlle
     /// <param name="lat">Enlem, -90..90 (örn. 41.26).</param>
     /// <param name="lon">Boylam, -180..180 (örn. 28.74).</param>
     /// <param name="dist">Yarıçap, deniz mili, 1..250 (verilmezse 50).</param>
-    /// <response code="200">Yakındaki uçaklar (konumu olmayanlar elenir). Veri en fazla 10 sn önbellekten gelebilir.</response>
+    /// <response code="200">Yakındaki uçaklar (konumu olmayanlar elenir). Veri en fazla 30 sn önbellekten gelebilir.</response>
     /// <response code="400">Geçersiz lat, lon ya da dist.</response>
+    /// <response code="429">ADSB.lol günlük istek sınırı doldu; varsa Retry-After başlığı iletilir.</response>
     /// <response code="502">ADSB.lol'a ulaşılamadı ya da hata verdi.</response>
     [HttpGet("nearby")]
     [ProducesResponseType<NearbyAircraftResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> Nearby(
         [FromQuery] string? lat, [FromQuery] string? lon, [FromQuery] string? dist,
@@ -49,7 +51,7 @@ public class AircraftController(NearbyAircraftService nearbyService) : Controlle
         }
         catch (AdsbLolException ex)
         {
-            return StatusCode(StatusCodes.Status502BadGateway, new { error = ex.Message });
+            return AdsbError(ex);
         }
     }
 
@@ -58,11 +60,13 @@ public class AircraftController(NearbyAircraftService nearbyService) : Controlle
     /// <response code="200">Uçak bulundu. Yerdeyse onGround true gelir. Veri en fazla 10 sn önbellekten gelebilir.</response>
     /// <response code="400">Geçersiz çağrı kodu.</response>
     /// <response code="404">Bu çağrı koduyla konumu bilinen bir uçak yok.</response>
+    /// <response code="429">ADSB.lol günlük istek sınırı doldu; varsa Retry-After başlığı iletilir.</response>
     /// <response code="502">ADSB.lol'a ulaşılamadı ya da hata verdi.</response>
     [HttpGet("callsign/{callsign}")]
     [ProducesResponseType<CallsignAircraftResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> ByCallsign(string callsign, CancellationToken cancellationToken)
     {
@@ -80,7 +84,7 @@ public class AircraftController(NearbyAircraftService nearbyService) : Controlle
         }
         catch (AdsbLolException ex)
         {
-            return StatusCode(StatusCodes.Status502BadGateway, new ErrorResponse(ex.Message));
+            return AdsbError(ex);
         }
     }
 
@@ -93,11 +97,13 @@ public class AircraftController(NearbyAircraftService nearbyService) : Controlle
     /// <response code="200">Uçak bulundu.</response>
     /// <response code="400">Geçersiz sefer numarası ya da desteklenmeyen havayolu.</response>
     /// <response code="404">Üretilen çağrı koduyla havada bir uçak görünmüyor.</response>
+    /// <response code="429">ADSB.lol günlük istek sınırı doldu; varsa Retry-After başlığı iletilir.</response>
     /// <response code="502">ADSB.lol'a ulaşılamadı ya da hata verdi.</response>
     [HttpGet("by-flight")]
     [ProducesResponseType<FlightAircraftResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<FlightAircraftNotFound>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> ByFlight([FromQuery] string? flightNumber, CancellationToken cancellationToken)
     {
@@ -116,8 +122,19 @@ public class AircraftController(NearbyAircraftService nearbyService) : Controlle
         }
         catch (AdsbLolException ex)
         {
-            return StatusCode(StatusCodes.Status502BadGateway, new ErrorResponse(ex.Message));
+            return AdsbError(ex);
         }
+    }
+
+    // Kota dolması 429, diğer ADSB.lol hataları 502; ikisi de { "error": ... }.
+    private ObjectResult AdsbError(AdsbLolException ex)
+    {
+        if (ex is not AdsbLolRateLimitException limit)
+            return StatusCode(StatusCodes.Status502BadGateway, new ErrorResponse(ex.Message));
+
+        if (limit.RetryAfter is { } wait)
+            Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        return StatusCode(StatusCodes.Status429TooManyRequests, new ErrorResponse(ex.Message));
     }
 
     private static bool TryParseCoordinate(string? text, double min, double max, out double value)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using UcusTakip.Api.Models;
 
@@ -6,6 +7,14 @@ namespace UcusTakip.Api.Services;
 
 /// <summary>ADSB.lol'a ulaşılamadığında ya da cevap geçersiz olduğunda fırlatılır; mesaj kullanıcıya gösterilebilir.</summary>
 public class AdsbLolException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>ADSB.lol 429 verdi: anahtarsız kullanımda IP başına günlük istek sınırı vardır.</summary>
+public class AdsbLolRateLimitException(TimeSpan? retryAfter)
+    : AdsbLolException("Uçak verisi günlük istek sınırına ulaştı, daha sonra tekrar deneyin.")
+{
+    /// <summary>ADSB.lol'un Retry-After başlığı; yoksa null.</summary>
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+}
 
 /// <summary>ADSB.lol (açık ADS-B verisi) istemcisi. Adres Adsb:BaseUrl ayarından gelir.</summary>
 public class AdsbLolClient(HttpClient httpClient, ILogger<AdsbLolClient> logger)
@@ -34,6 +43,13 @@ public class AdsbLolClient(HttpClient httpClient, ILogger<AdsbLolClient> logger)
         try
         {
             using var response = await httpClient.GetAsync(url, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                var retryAfter = response.Headers.RetryAfter?.Delta;
+                logger.LogWarning("ADSB.lol istek sınırı doldu (429). Retry-After: {RetryAfter}", retryAfter);
+                throw new AdsbLolRateLimitException(retryAfter);
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("ADSB.lol HTTP hatası döndürdü: {StatusCode}", (int)response.StatusCode);
