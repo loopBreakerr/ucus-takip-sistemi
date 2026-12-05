@@ -43,6 +43,11 @@
                 <dt class="col-sm-4">Fiyat</dt>
                 <dd class="col-sm-8">@FlightFormat.Price(flight.Price, flight.Currency)</dd>
             </dl>
+
+            <div class="mt-3">
+                <partial name="_AddToListButton"
+                         model="@(new AddToListButtonModel(flight, Model.From, Model.To, Model.InList))" />
+            </div>
         </div>
     </div>
 

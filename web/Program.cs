@@ -34,6 +34,9 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<int>>(IdentitySetup.C
     .AddErrorDescriber<TurkishIdentityErrorDescriber>()
     .AddEntityFrameworkStores<AppDbContext>();
 
+// Kişisel uçuş listesi: api ile aynı servis, doğrudan veritabanı (HTTP çağrısı yok).
+builder.Services.AddUserFlights();
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";

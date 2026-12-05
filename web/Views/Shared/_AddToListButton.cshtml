@@ -1,0 +1,23 @@
+@using System.Globalization
+@model AddToListButtonModel
+
+@if (Model.InList)
+{
+    <span class="badge text-bg-light border">Listede</span>
+}
+else
+{
+    var flight = Model.Flight;
+    <form asp-controller="MyFlights" asp-action="Add" method="post" class="m-0">
+        <input type="hidden" name="flightNumber" value="@flight.FlightNumber" />
+        <input type="hidden" name="airline" value="@flight.Airline" />
+        <input type="hidden" name="from" value="@Model.From" />
+        <input type="hidden" name="to" value="@Model.To" />
+        <input type="hidden" name="departureTime" value="@flight.DepartureTime.ToString(AddFlightForm.TimeFormat, CultureInfo.InvariantCulture)" />
+        <input type="hidden" name="arrivalTime" value="@flight.ArrivalTime.ToString(AddFlightForm.TimeFormat, CultureInfo.InvariantCulture)" />
+        <input type="hidden" name="price" value="@flight.Price.ToString(CultureInfo.InvariantCulture)" />
+        <input type="hidden" name="currency" value="@flight.Currency" />
+        <input type="hidden" name="returnUrl" value="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)" />
+        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Listeme ekle</button>
+    </form>
+}

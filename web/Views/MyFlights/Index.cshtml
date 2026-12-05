@@ -1,0 +1,58 @@
+@model MyFlightsViewModel
+@{
+    ViewData["Title"] = "Uçuşlarım";
+}
+
+<h1 class="h3 mb-4">Uçuşlarım</h1>
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+else if (Model.Flights.Count == 0)
+{
+    <div class="alert alert-info" role="alert">
+        Henüz kayıtlı uçuşunuz yok.
+        <a asp-controller="Flights" asp-action="Index" class="alert-link">Uçuş arayın</a>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle table-stack">
+            <thead>
+                <tr>
+                    <th>Sefer No</th>
+                    <th>Havayolu</th>
+                    <th>Güzergâh</th>
+                    <th>Kalkış</th>
+                    <th>Varış</th>
+                    <th>Kayıttaki fiyat</th>
+                    <th><span class="visually-hidden">İşlem</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var flight in Model.Flights)
+                {
+                    <tr>
+                        <td data-label="Sefer No"><span>@flight.FlightNumber</span></td>
+                        <td data-label="Havayolu"><span>@flight.Airline</span></td>
+                        <td data-label="Güzergâh"><span class="text-nowrap">@flight.From → @flight.To</span></td>
+                        <td data-label="Kalkış"><span>@flight.DepartureTime.ToString("dd.MM.yyyy HH:mm")</span></td>
+                        <td data-label="Varış"><span>@flight.ArrivalTime.ToString("dd.MM.yyyy HH:mm")</span></td>
+                        <td data-label="Kayıttaki fiyat">
+                            <span>@(flight.Price is { } price ? FlightFormat.Price(price, flight.Currency ?? "") : "—")</span>
+                        </td>
+                        <td>
+                            <form asp-controller="MyFlights" asp-action="Remove" method="post" class="m-0">
+                                <input type="hidden" name="id" value="@flight.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        aria-label="@flight.FlightNumber seferini kaldır">Kaldır</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

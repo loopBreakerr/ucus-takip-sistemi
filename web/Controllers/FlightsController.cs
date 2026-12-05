@@ -1,10 +1,15 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using UcusTakip.Data.Services;
 using UcusTakip.Web.Models;
 using UcusTakip.Web.Services;
 
 namespace UcusTakip.Web.Controllers;
 
-public class FlightsController(FlightApiClient apiClient) : Controller
+public class FlightsController(
+    FlightApiClient apiClient,
+    UserFlightService userFlights,
+    ILogger<FlightsController> logger) : Controller
 {
     // GET /Flights                          → boş form (tarih varsayılan: yarın)
     // GET /Flights?From=IST&To=FCO&Date=... → form + sonuç
@@ -36,6 +41,7 @@ public class FlightsController(FlightApiClient apiClient) : Controller
             // API büyük harfe çevirdiği kodları forma da öyle yansıt.
             model.From = outcome.Response.From;
             model.To = outcome.Response.To;
+            model.SavedKeys = await SavedKeysAsync(cancellationToken);
         }
 
         return View(model);
@@ -80,8 +86,31 @@ public class FlightsController(FlightApiClient apiClient) : Controller
                                  "Seferler değişmiş ya da kaldırılmış olabilir; aramayı yenileyin.";
             Response.StatusCode = StatusCodes.Status404NotFound;
         }
+        else
+        {
+            var saved = await SavedKeysAsync(cancellationToken);
+            model.InList = saved.Contains(FlightFormat.ListKey(model.Flight.FlightNumber, model.Flight.DepartureTime));
+        }
 
         return View(model);
+    }
+
+    // Veritabanı yoksa arama yine çalışır; yalnızca "Listede" işareti görünmez.
+    private async Task<HashSet<string>> SavedKeysAsync(CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return [];
+
+        try
+        {
+            var flights = await userFlights.GetForUserAsync(userId, cancellationToken);
+            return flights.Select(f => FlightFormat.ListKey(f.FlightNumber, f.DepartureTime)).ToHashSet();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Uçuş listesi okunamadı.");
+            return [];
+        }
     }
 
     private static bool IsAirportCode(string? code) =>

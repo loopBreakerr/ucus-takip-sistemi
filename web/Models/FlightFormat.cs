@@ -25,6 +25,10 @@ public static class FlightFormat
     public static string NormalizeFlightNumber(string? value) =>
         new string((value ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray()).ToUpperInvariant();
 
+    /// <summary>"Listede" eşleştirmesi: servisin mükerrer kuralıyla aynı (sefer no + kalkış günü).</summary>
+    public static string ListKey(string flightNumber, DateTime departureTime) =>
+        $"{NormalizeFlightNumber(flightNumber)}|{departureTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+
     /// <summary>Cevaptaki source yoksa seferlerin isSimulated alanından çıkarım yapar; belirsizse null.</summary>
     public static string? EffectiveSource(FlightApiResponse response)
     {
@@ -45,6 +49,7 @@ public class FlightDetailsViewModel
 
     public FlightOfferDto? Flight { get; set; }
     public string? Source { get; set; }
+    public bool InList { get; set; }
 
     public string? ErrorMessage { get; set; }
     public bool ServiceUnavailable { get; set; }

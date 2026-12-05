@@ -50,7 +50,7 @@
         </h2>
 
         <div class="table-responsive">
-            <table class="table table-striped align-middle">
+            <table class="table table-striped align-middle table-stack">
                 <thead>
                     <tr>
                         <th>Sefer No</th>
@@ -59,6 +59,7 @@
                         <th>Varış</th>
                         <th>Süre</th>
                         <th>Fiyat</th>
+                        <th><span class="visually-hidden">Liste</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -66,28 +67,37 @@
                     {
                         var nextDay = flight.ArrivalTime.Date > flight.DepartureTime.Date;
                         <tr>
-                            <td>
+                            <td data-label="Sefer No">
                                 <a asp-controller="Flights" asp-action="Details"
                                    asp-route-From="@result.From" asp-route-To="@result.To"
                                    asp-route-Date="@result.Date.ToString("yyyy-MM-dd")"
                                    asp-route-FlightNumber="@flight.FlightNumber">@flight.FlightNumber</a>
                             </td>
-                            <td>@flight.Airline</td>
-                            <td>@flight.DepartureTime.ToString("HH:mm")</td>
-                            <td>
-                                @flight.ArrivalTime.ToString("HH:mm")
-                                @if (nextDay)
-                                {
-                                    <sup class="text-muted">+1</sup>
-                                }
+                            <td data-label="Havayolu"><span>@flight.Airline</span></td>
+                            <td data-label="Kalkış"><span>@flight.DepartureTime.ToString("HH:mm")</span></td>
+                            <td data-label="Varış">
+                                <span>
+                                    @flight.ArrivalTime.ToString("HH:mm")
+                                    @if (nextDay)
+                                    {
+                                        <sup class="text-muted">+1</sup>
+                                    }
+                                </span>
                             </td>
-                            <td>@FlightFormat.Duration(flight.DurationMinutes)</td>
+                            <td data-label="Süre"><span>@FlightFormat.Duration(flight.DurationMinutes)</span></td>
+                            <td data-label="Fiyat">
+                                <span>
+                                    @FlightFormat.Price(flight.Price, flight.Currency)
+                                    @if (flight.IsSimulated)
+                                    {
+                                        <span class="badge text-bg-secondary ms-1">simüle</span>
+                                    }
+                                </span>
+                            </td>
                             <td>
-                                @FlightFormat.Price(flight.Price, flight.Currency)
-                                @if (flight.IsSimulated)
-                                {
-                                    <span class="badge text-bg-secondary ms-1">simüle</span>
-                                }
+                                <partial name="_AddToListButton"
+                                         model="@(new AddToListButtonModel(flight, result.From, result.To,
+                                             Model.SavedKeys.Contains(FlightFormat.ListKey(flight.FlightNumber, flight.DepartureTime))))" />
                             </td>
                         </tr>
                     }
