@@ -57,6 +57,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         {
             e.ToTable("UserFlights");
             e.HasKey(x => new { x.UserId, x.FlightId });
+            e.Property(x => x.FlightNumber).IsRequired().HasMaxLength(10);
+            e.Property(x => x.Airline).IsRequired().HasMaxLength(100);
+            e.Property(x => x.DepartureTime).HasColumnType("timestamp without time zone");
+            e.Property(x => x.ArrivalTime).HasColumnType("timestamp without time zone");
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.HasIndex(x => new { x.UserId, x.FlightNumber, x.DepartureDate }).IsUnique();
             e.HasOne(x => x.User)
                 .WithMany(u => u.UserFlights)
                 .HasForeignKey(x => x.UserId)

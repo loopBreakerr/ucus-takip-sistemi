@@ -25,9 +25,17 @@ Table UserFlights {
   user_id int [not null]
   flight_id int [not null]
   added_at datetime
+  flight_number varchar(10) [not null, note: 'Flights.flight_number kopyası']
+  departure_date date [not null]
+  airline varchar(100) [not null]
+  departure_time timestamp [not null, note: 'kalkış havalimanı yerel saati']
+  arrival_time timestamp [not null, note: 'varış havalimanı yerel saati']
+  price decimal [null, note: 'kayıt anındaki fiyat']
+  currency varchar(3) [null]
 
   indexes {
     (user_id, flight_id) [pk]
+    (user_id, flight_number, departure_date) [unique]
   }
 }
 
