@@ -5,12 +5,13 @@ using UcusTakip.Api.Models;
 namespace UcusTakip.Api.Services;
 
 /// <summary>
-/// Uçak sorguları için 10 saniyelik bellek önbelleği: harita her yenilendiğinde dış API'ye gidilmez.
+/// Uçak sorguları için kısa süreli bellek önbelleği (nearby 30 sn, çağrı kodu 10 sn): günlük istek kotası korunur.
 /// Anahtar yuvarlanmış (lat, lon, dist) üçlüsü ya da çağrı kodudur; hatalı cevaplar önbelleğe alınmaz.
 /// </summary>
 public class NearbyAircraftService(AdsbLolClient client, IMemoryCache cache)
 {
-    public static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan NearbyCacheDuration = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan CallsignCacheDuration = TimeSpan.FromSeconds(10);
 
     /// <summary>Koordinatlar 2 ondalığa (yaklaşık 1 km) yuvarlanır; hem önbellek anahtarı hem dış istek bunu kullanır.</summary>
     public const int CoordinateDecimals = 2;
@@ -28,7 +29,7 @@ public class NearbyAircraftService(AdsbLolClient client, IMemoryCache cache)
         var aircraft = await client.GetNearbyAsync(roundedLat, roundedLon, distNm, cancellationToken);
         var result = new NearbyAircraftResponse(aircraft.Count, DateTimeOffset.UtcNow, aircraft);
 
-        cache.Set(key, result, CacheDuration);
+        cache.Set(key, result, NearbyCacheDuration);
         return result;
     }
 
@@ -48,7 +49,7 @@ public class NearbyAircraftService(AdsbLolClient client, IMemoryCache cache)
             .OrderBy(a => a.OnGround)
             .ToList();
 
-        cache.Set(key, matches, CacheDuration);
+        cache.Set(key, matches, CallsignCacheDuration);
         return matches.FirstOrDefault();
     }
 }

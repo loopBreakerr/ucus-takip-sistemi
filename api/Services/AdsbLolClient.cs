@@ -16,7 +16,7 @@ public class AdsbLolClient(HttpClient httpClient, ILogger<AdsbLolClient> logger)
     public async Task<IReadOnlyList<NearbyAircraft>> GetNearbyAsync(
         double lat, double lon, int distNm, CancellationToken cancellationToken = default)
     {
-        var url = string.Create(CultureInfo.InvariantCulture, $"v2/lat/{lat:0.######}/lon/{lon:0.######}/dist/{distNm}");
+        var url = string.Create(CultureInfo.InvariantCulture, $"v2/point/{lat:0.######}/{lon:0.######}/{distNm}");
         return await GetAircraftAsync(url, cancellationToken);
     }
 
