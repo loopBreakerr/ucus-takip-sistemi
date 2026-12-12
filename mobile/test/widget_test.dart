@@ -291,7 +291,7 @@ void main() {
     expect(find.text('Tekrar hoş geldin'), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      2,
+      3,
     );
     await tester.pump(const Duration(seconds: 60));
     expect(mapRequests, hasLength(mapCalls));

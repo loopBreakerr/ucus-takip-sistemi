@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/account_api_client.dart';
+import 'admin_alerts_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, this.returnAfterLogin = false});
@@ -210,6 +211,23 @@ class _AccountScreenState extends State<AccountScreen> {
               leading: Icon(Icons.group_outlined, color: colors.primary),
               title: const Text('Kullanıcılar'),
               subtitle: const Text('Kayıtlı hesapları ve rollerini görüntüle.'),
+              trailing: const Icon(Icons.chevron_right),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card.outlined(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              enabled: !_busy,
+              onTap: _busy
+                  ? null
+                  : () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => const AdminAlertsScreen(),
+                      ),
+                    ),
+              leading: Icon(Icons.price_change_outlined, color: colors.primary),
+              title: const Text('Alarmlar ve sahte fiyat'),
               trailing: const Icon(Icons.chevron_right),
             ),
           ),

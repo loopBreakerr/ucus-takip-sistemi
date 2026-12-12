@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../models/flight_search_response.dart';
+import '../models/price_alert.dart';
 import '../models/user_flight.dart';
 import '../services/aircraft_api_client.dart';
+import '../services/alerts_api_client.dart';
 import '../services/user_flights_api_client.dart';
+import '../widgets/price_input.dart';
 import 'account_screen.dart';
 import 'aircraft_map_screen.dart';
 
@@ -12,12 +15,14 @@ class UserFlightsScreen extends StatefulWidget {
   const UserFlightsScreen({
     super.key,
     this.api,
+    this.alertsApi,
     this.aircraftApi,
     this.tileProvider,
     this.onSignIn,
   });
 
   final UserFlightsApiClient? api;
+  final AlertsApiClient? alertsApi;
   final AircraftApiClient? aircraftApi;
   final TileProvider? tileProvider;
   final VoidCallback? onSignIn;
@@ -28,7 +33,10 @@ class UserFlightsScreen extends StatefulWidget {
 
 class _UserFlightsScreenState extends State<UserFlightsScreen> {
   late final _api = widget.api ?? UserFlightsApiClient();
+  late final _alertsApi = widget.alertsApi ?? AlertsApiClient();
   List<UserFlight> _flights = [];
+  Map<int, PriceAlert> _alerts = {};
+  bool _alertsLoaded = false;
   bool _busy = false;
   UserFlightsApiException? _error;
 
@@ -41,6 +49,7 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
   @override
   void dispose() {
     if (widget.api == null) _api.close();
+    if (widget.alertsApi == null) _alertsApi.close();
     super.dispose();
   }
 
@@ -53,19 +62,102 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
     try {
       await operation();
     } on UserFlightsApiException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error;
-        if (error.statusCode == 401) _flights = [];
-      });
+      _showError(error);
+    } on AlertsApiException catch (error) {
+      _showError(UserFlightsApiException(error.message, error.statusCode));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  void _showError(UserFlightsApiException error) {
+    if (!mounted) return;
+    setState(() {
+      _error = error;
+      if (error.statusCode == 401) {
+        _flights = [];
+        _alerts = {};
+        _alertsLoaded = false;
+      }
+    });
+  }
+
   Future<void> _load() => _run(() async {
+    setState(() => _alertsLoaded = false);
     final flights = await _api.list();
-    if (mounted) setState(() => _flights = flights);
+    if (!mounted) return;
+    setState(() => _flights = flights);
+    if (flights.isNotEmpty) await _loadAlerts();
+  });
+
+  Future<void> _loadAlerts() async {
+    final alerts = await _alertsApi.priceAlerts();
+    if (!mounted) return;
+    final byFlight = <int, PriceAlert>{};
+    for (final alert in alerts) {
+      final current = byFlight[alert.userFlightId];
+      if (current == null || (!current.isActive && alert.isActive)) {
+        byFlight[alert.userFlightId] = alert;
+      }
+    }
+    setState(() {
+      _alerts = byFlight;
+      _alertsLoaded = true;
+    });
+  }
+
+  Future<void> _createAlert(UserFlight flight) async {
+    final form = GlobalKey<FormState>();
+    double? target;
+    final price = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${flight.flightNumber} fiyat alarmı'),
+        content: Form(
+          key: form,
+          child: PriceInput(
+            label: 'Hedef fiyat',
+            onSaved: (value) => target = value,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final state = form.currentState!;
+              if (!state.validate()) return;
+              state.save();
+              Navigator.pop(dialogContext, target);
+            },
+            child: const Text('Alarm kur'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || price == null) return;
+    await _run(() async {
+      try {
+        final alert = await _alertsApi.createPriceAlert(flight.id, price);
+        if (mounted) setState(() => _alerts[flight.id] = alert);
+      } on AlertsApiException catch (error) {
+        if (error.statusCode == 409) await _loadAlerts();
+        rethrow;
+      }
+    });
+  }
+
+  Future<void> _deleteAlert(PriceAlert alert) => _run(() async {
+    try {
+      await _alertsApi.deletePriceAlert(alert.id);
+    } on AlertsApiException catch (error) {
+      if (error.statusCode != 404) rethrow;
+    }
+    if (!mounted) return;
+    setState(() => _alerts.remove(alert.userFlightId));
+    await _loadAlerts();
   });
 
   Future<void> _signIn() async {
@@ -128,6 +220,7 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
   Widget _flightCard(UserFlight flight) {
     final price = flight.price;
     final currency = flight.currency;
+    final alert = _alertsLoaded ? _alerts[flight.id] : null;
     return Card.outlined(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,6 +244,38 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
               icon: const Icon(Icons.delete_outline),
             ),
           ),
+          if (alert != null)
+            ListTile(
+              leading: Icon(
+                alert.isTriggered
+                    ? Icons.notifications_active
+                    : Icons.price_change_outlined,
+              ),
+              title: Text(
+                'Hedef fiyat · ${alert.targetPrice.toStringAsFixed(2)} USD',
+              ),
+              subtitle: Text(
+                !alert.isActive
+                    ? 'Pasif'
+                    : alert.isTriggered
+                    ? 'Tetiklendi'
+                    : 'Aktif',
+              ),
+              trailing: IconButton(
+                tooltip: 'Alarmı kaldır',
+                onPressed: _busy ? null : () => _deleteAlert(alert),
+                icon: const Icon(Icons.notifications_off_outlined),
+              ),
+            ),
+          if (_alertsLoaded && alert?.isActive != true)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                onPressed: _busy ? null : () => _createAlert(flight),
+                icon: const Icon(Icons.add_alert_outlined),
+                label: const Text('Alarm kur'),
+              ),
+            ),
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: Padding(

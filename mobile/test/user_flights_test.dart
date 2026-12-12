@@ -8,6 +8,7 @@ import 'package:ucus_takip_mobile/models/flight_search_response.dart';
 import 'package:ucus_takip_mobile/screens/flight_details_screen.dart';
 import 'package:ucus_takip_mobile/screens/user_flights_screen.dart';
 import 'package:ucus_takip_mobile/services/aircraft_api_client.dart';
+import 'package:ucus_takip_mobile/services/alerts_api_client.dart';
 import 'package:ucus_takip_mobile/services/user_flights_api_client.dart';
 
 import 'aircraft_map_test.dart' show TestTiles, aircraft;
@@ -135,10 +136,44 @@ void main() {
       }),
     );
     addTearDown(api.close);
+    Map<String, Object>? alert;
+    final alertsApi = AlertsApiClient(
+      readToken: () async => 'session',
+      client: MockClient((request) async {
+        expect(request.headers['authorization'], 'Bearer session');
+        switch (request.method) {
+          case 'GET':
+            expect(request.url.path, '/api/pricealerts');
+            return http.Response(jsonEncode([?alert]), 200);
+          case 'POST':
+            expect(request.url.path, '/api/pricealerts');
+            expect(jsonDecode(request.body), {
+              'userFlightId': 41,
+              'targetPrice': 40.25,
+            });
+            alert = {
+              'id': 81,
+              'userFlightId': 41,
+              'targetPrice': 40.25,
+              'isActive': true,
+              'isTriggered': false,
+            };
+            return http.Response(jsonEncode(alert), 201);
+          case 'DELETE':
+            expect(request.url.path, '/api/pricealerts/81');
+            alert = null;
+            return http.Response('', 204);
+          default:
+            fail('Unexpected alert request: ${request.method}');
+        }
+      }),
+    );
+    addTearDown(alertsApi.close);
     await tester.pumpWidget(
       MaterialApp(
         home: UserFlightsScreen(
           api: api,
+          alertsApi: alertsApi,
           aircraftApi: aircraftApi,
           tileProvider: TestTiles(),
         ),
@@ -155,6 +190,23 @@ void main() {
     expect(find.byKey(const ValueKey('4ba001')), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Alarm kur').first);
+    await tester.pumpAndSettle();
+    final dialogSubmit = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Alarm kur'),
+    );
+    await tester.tap(dialogSubmit);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sıfırdan büyük'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '40,25');
+    await tester.tap(dialogSubmit);
+    await tester.pumpAndSettle();
+    expect(find.text('Hedef fiyat · 40.25 USD'), findsOneWidget);
+    await tester.tap(find.byTooltip('Alarmı kaldır'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hedef fiyat · 40.25 USD'), findsNothing);
 
     final delete = find.byTooltip('TK1865 seferini sil');
     await tester.tap(delete);

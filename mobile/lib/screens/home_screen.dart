@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import '../services/account_api_client.dart';
 import '../services/aircraft_api_client.dart';
+import '../services/alerts_api_client.dart';
 import '../services/flight_api_client.dart';
 import '../services/user_flights_api_client.dart';
 import 'account_screen.dart';
 import 'flights_screen.dart';
+import 'notifications_screen.dart';
 import 'user_flights_screen.dart';
 
-enum _HomeTab { search, saved, account }
+enum _HomeTab { search, saved, notifications, account }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -16,12 +21,14 @@ class HomeScreen extends StatefulWidget {
     this.api,
     this.aircraftApi,
     this.userFlightsApi,
+    this.alertsApi,
     this.tileProvider,
   });
 
   final FlightApiClient? api;
   final AircraftApiClient? aircraftApi;
   final UserFlightsApiClient? userFlightsApi;
+  final AlertsApiClient? alertsApi;
   final TileProvider? tileProvider;
 
   @override
@@ -30,18 +37,81 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final _aircraftApi = widget.aircraftApi ?? AircraftApiClient();
+  late final _alertsApi = widget.alertsApi ?? AlertsApiClient();
+  late final AppLifecycleListener _lifecycle;
+  Timer? _badgeTimer;
   _HomeTab _tab = _HomeTab.search;
+  int _unreadCount = 0;
+  int _badgeRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    AccountApiClient.sessionChanges.addListener(_sessionChanged);
+    _lifecycle = AppLifecycleListener(
+      onResume: _startBadgePolling,
+      onPause: _stopBadgePolling,
+      onHide: _stopBadgePolling,
+    );
+    _startBadgePolling();
+  }
 
   @override
   void dispose() {
+    AccountApiClient.sessionChanges.removeListener(_sessionChanged);
+    _lifecycle.dispose();
+    _stopBadgePolling();
     if (widget.aircraftApi == null) _aircraftApi.close();
+    if (widget.alertsApi == null) _alertsApi.close();
     super.dispose();
+  }
+
+  void _startBadgePolling() {
+    _stopBadgePolling();
+    _refreshBadge();
+    _badgeTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshBadge(),
+    );
+  }
+
+  void _stopBadgePolling() => _badgeTimer?.cancel();
+
+  void _sessionChanged() {
+    _updateBadge(0);
+    _refreshBadge();
+  }
+
+  void _updateBadge(int count) {
+    _badgeRequest++;
+    if (count != _unreadCount) setState(() => _unreadCount = count);
+  }
+
+  Future<void> _refreshBadge() async {
+    final request = ++_badgeRequest;
+    try {
+      final count = await _alertsApi.unreadCount();
+      if (mounted && request == _badgeRequest) _updateBadge(count);
+    } on AlertsApiException catch (error) {
+      if (error.statusCode == 401 && mounted && request == _badgeRequest) {
+        _updateBadge(0);
+      }
+    }
   }
 
   void _select(_HomeTab tab) {
     if (_tab == tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _tab = tab);
+    if (tab != _HomeTab.notifications) _refreshBadge();
+  }
+
+  Widget _notificationIcon(IconData icon) {
+    return Badge.count(
+      count: _unreadCount,
+      isLabelVisible: _unreadCount > 0,
+      child: Icon(icon),
+    );
   }
 
   @override
@@ -70,9 +140,18 @@ class _HomeScreenState extends State<HomeScreen> {
             if (_tab == _HomeTab.saved)
               UserFlightsScreen(
                 api: widget.userFlightsApi,
+                alertsApi: _alertsApi,
                 aircraftApi: _aircraftApi,
                 tileProvider: widget.tileProvider,
                 onSignIn: () => _select(_HomeTab.account),
+              )
+            else
+              const SizedBox.shrink(),
+            if (_tab == _HomeTab.notifications)
+              NotificationsScreen(
+                api: _alertsApi,
+                onSignIn: () => _select(_HomeTab.account),
+                onUnreadCount: _updateBadge,
               )
             else
               const SizedBox.shrink(),
@@ -85,14 +164,22 @@ class _HomeScreenState extends State<HomeScreen> {
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab.index,
           onDestinationSelected: (index) => _select(_HomeTab.values[index]),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.search), label: 'Uçuş Ara'),
-            NavigationDestination(
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.search),
+              label: 'Uçuş Ara',
+            ),
+            const NavigationDestination(
               icon: Icon(Icons.bookmarks_outlined),
               selectedIcon: Icon(Icons.bookmarks),
               label: 'Uçuşlarım',
             ),
             NavigationDestination(
+              icon: _notificationIcon(Icons.notifications_outlined),
+              selectedIcon: _notificationIcon(Icons.notifications),
+              label: 'Bildirimler',
+            ),
+            const NavigationDestination(
               icon: Icon(Icons.account_circle_outlined),
               selectedIcon: Icon(Icons.account_circle),
               label: 'Hesabım',

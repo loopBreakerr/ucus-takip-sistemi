@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -34,6 +35,9 @@ class AccountApiClient {
   );
   static const _tokenKey = 'account_session';
   static const _timeout = Duration(seconds: 10);
+  static final _sessionChanges = ValueNotifier(0);
+
+  static Listenable get sessionChanges => _sessionChanges;
 
   final _http = http.Client();
 
@@ -49,7 +53,7 @@ class AccountApiClient {
       );
     } on AccountApiException catch (error) {
       if (error.statusCode != 401) rethrow;
-      await _storage.delete(key: _tokenKey);
+      if (await readSessionToken() == token) await logout();
       return null;
     }
   }
@@ -68,10 +72,14 @@ class AccountApiClient {
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     final user = Account.fromJson(session);
     await _storage.write(key: _tokenKey, value: session['token'] as String);
+    _sessionChanges.value++;
     return user;
   }
 
-  Future<void> logout() => _storage.delete(key: _tokenKey);
+  Future<void> logout() async {
+    await _storage.delete(key: _tokenKey);
+    _sessionChanges.value++;
+  }
 
   Future<List<Account>> users() async {
     final token = await readSessionToken();
