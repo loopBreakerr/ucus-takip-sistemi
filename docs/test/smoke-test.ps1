@@ -13,7 +13,7 @@
     - Test hesapları silinmez (silme ucu yok); eklenen uçuş kayıtları betik tarafından silinir.
     - Hesap kilitleme yalnızca bu betiğin açtığı test hesaplarında denenir; yönetici hesabı kilitlenmez.
       Kilidi açmak beklenmez: normal giriş yeni bir test hesabıyla doğrulanır.
-    - Fiyat alarmı akışı yöneticinin geçici sahte fiyatıyla yürür (sefer ZZ 9904); sahte fiyat sonunda
+    - Fiyat alarmı akışı yöneticinin geçici sahte fiyatıyla yürür (API ZZ 9904, web ZZ 9907); sahte fiyat sonunda
       kaldırılır. Alarm kontrolü veritabanındaki tüm aktif alarmları tarar (yalnızca geliştirme ortamı).
 
     Windows PowerShell 5.1 gerekir.
@@ -227,6 +227,9 @@ $flightB = 'ZZ 9902'
 $alertFlight = 'ZZ 9904'
 $alertDate = '2027-06-15'
 $overrideSet = $false
+$webFlight = 'ZZ 9907'
+$webOverrideSet = $false
+$adminWeb = $null
 
 try {
     # ---- API: token yok -------------------------------------------------------
@@ -539,9 +542,13 @@ try {
         $r = Send-SmokeRequest $visitor 'GET' "$WebUrl$page"
         Test-Check 'Web' "Ziyaretçi: GET $page" $r 200
     }
-    foreach ($page in @('/MyFlights', '/Admin/Users')) {
+    foreach ($page in @('/MyFlights', '/Notifications', '/Admin/Users', '/Admin/Alerts')) {
         $r = Send-SmokeRequest $visitor 'GET' "$WebUrl$page"
         Test-Redirect 'Web' "Ziyaretçi: GET $page" $r '/Account/Login'
+    }
+    foreach ($action in @('/MyFlights/SetAlert', '/Notifications/ReadAll', '/Admin/CheckAlerts', '/Admin/SetOverride')) {
+        $r = Send-SmokeRequest $visitor 'POST' "$WebUrl$action" -Form @{ x = '1' }
+        Test-Redirect 'Web' "Ziyaretçi: POST $action" $r '/Account/Login'
     }
 
     # ---- Web: giriş -----------------------------------------------------------
@@ -585,6 +592,52 @@ try {
         }
     }
 
+    # ---- Web: yardımcılar -----------------------------------------------------
+    # Sayfa metni HTML kodlamasından arındırılmış olarak (Türkçe harfler &#x...; biçiminde gelir).
+    function Get-WebText {
+        param($Client, [string]$Path)
+        $response = Send-SmokeRequest $Client 'GET' "$WebUrl$Path"
+        return [pscustomobject]@{ Status = $response.Status; Body = [System.Net.WebUtility]::HtmlDecode($response.Body) }
+    }
+
+    # Anti-forgery token oturuma bağlıdır; çıkış formu her sayfada olduğu için ana sayfadan alınır.
+    function Send-WebForm {
+        param($Client, [string]$Path, [hashtable]$Fields = @{}, [switch]$NoToken)
+
+        if (-not $NoToken) {
+            $page = Send-SmokeRequest $Client 'GET' "$WebUrl/"
+            $match = [regex]::Match($page.Body, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"')
+            $Fields['__RequestVerificationToken'] = $match.Groups[1].Value
+        }
+        if ($Fields.Count -eq 0) { $Fields['x'] = '1' }
+        return Send-SmokeRequest $Client 'POST' "$WebUrl$Path" -Form $Fields
+    }
+
+    # Sayfa 200 dönmeli, verilen metinler bulunmalı / bulunmamalı.
+    function Test-Page {
+        param([string]$Name, $Client, [string]$Path, [string[]]$Contains = @(), [string[]]$Missing = @())
+
+        $page = Get-WebText $Client $Path
+        $problems = @()
+        foreach ($item in $Contains) { if (-not $page.Body.Contains($item)) { $problems += "yok: $item" } }
+        foreach ($item in $Missing) { if ($page.Body.Contains($item)) { $problems += "olmamalı: $item" } }
+        $expected = @($Contains) + @($Missing | ForEach-Object { "'$_' yok" })
+        $actual = "$($page.Status)"
+        if ($problems.Count -gt 0) { $actual = "$($page.Status); " + ($problems -join '; ') }
+        $outcome = 'FAIL'
+        if ($page.Status -eq 200 -and $problems.Count -eq 0) { $outcome = 'PASS' }
+        Add-Check 'Web' $Name ("200; " + ($expected -join '; ')) $actual $outcome
+    }
+
+    # POST → 302 → hedef sayfada beklenen mesaj.
+    function Test-WebAction {
+        param([string]$Name, $Client, [string]$Path, [hashtable]$Fields, [string]$Target, [string]$Message)
+
+        $response = Send-WebForm $Client $Path $Fields
+        Test-Redirect 'Web' $Name $response $Target
+        Test-Page "${Name}: mesaj" $Client $Target -Contains @($Message)
+    }
+
     # Yönetici şifresi API'de doğrulanmadıysa web'de denenmez (hatalı denemeler hesabı kilitler).
     if ($adminReady) {
         $adminWeb = New-SmokeClient
@@ -595,6 +648,77 @@ try {
     }
     else {
         Add-Check 'Web' 'Yönetici: GET /Admin/Users' '200' 'yönetici girişi yapılamadı' 'SKIP'
+    }
+
+    # ---- Web: yönetici alt sayfaları ------------------------------------------
+    $r = Send-SmokeRequest $userWeb 'GET' "$WebUrl/Admin/Alerts"
+    Test-Redirect 'Web' 'Normal kullanıcı: GET /Admin/Alerts' $r '/Account/AccessDenied'
+    $webOverride = @{ flightNumber = $webFlight; date = $alertDate; price = '100' }
+    foreach ($action in @('/Admin/CheckAlerts', '/Admin/SetOverride', '/Admin/RemoveOverride')) {
+        $r = Send-WebForm $userWeb $action $webOverride.Clone()
+        Test-Redirect 'Web' "Normal kullanıcı: POST $action" $r '/Account/AccessDenied'
+    }
+
+    # ---- Web: fiyat alarmı ve bildirim ----------------------------------------
+    if ($adminReady -and $adminWeb) {
+        $r = Send-SmokeRequest $adminWeb 'GET' "$WebUrl/Admin/Alerts"
+        Test-Check 'Web' 'Yönetici: GET /Admin/Alerts' $r 200
+
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json (New-FlightBody $webFlight) -Token $tokenA
+        $webFlightId = Get-JsonValue $r.Body 'id'
+        Test-Check 'Web' 'Alarm: A web akışı için sefer ekler' $r 201 ([bool]$webFlightId) 'id döner'
+
+        $userWebB = New-SmokeClient
+        $null = Connect-Web 'İkinci kullanıcı' $userWebB $emailB $password
+
+        Test-Page 'Uçuşlarım: alarm formu görünür' $userWeb '/MyFlights' -Contains @($webFlight, 'Alarm kur')
+        $alertFields = @{ userFlightId = "$webFlightId"; targetPrice = '200' }
+        $r = Send-WebForm $userWeb '/MyFlights/SetAlert' $alertFields.Clone() -NoToken
+        Test-Check 'Web' 'Anti-forgery token olmadan alarm kurulamaz' $r 400
+        foreach ($bad in @('abc', '0', '-5', '1.250')) {
+            Test-WebAction "Alarm: geçersiz hedef '$bad'" $userWeb '/MyFlights/SetAlert' @{ userFlightId = "$webFlightId"; targetPrice = $bad } '/MyFlights' 'Alarm kurulamadı'
+        }
+        Test-WebAction "Alarm: B, A'nın seferine kuramaz" $userWebB '/MyFlights/SetAlert' $alertFields.Clone() '/MyFlights' 'Listenizde böyle bir sefer yok.'
+
+        # Sahte fiyat alarmdan önce hedefin üstüne konur.
+        $overrideFields = @{ flightNumber = $webFlight; date = $alertDate; price = '300' }
+        Test-WebAction 'Yönetici: sahte fiyat 300' $adminWeb '/Admin/SetOverride' $overrideFields.Clone() '/Admin/Alerts' 'Sahte fiyat kaydedildi'
+        $webOverrideSet = $true
+
+        Test-WebAction 'Alarm: A 200 USD hedefle kurar' $userWeb '/MyFlights/SetAlert' $alertFields.Clone() '/MyFlights' 'hedefli alarm kuruldu'
+        Test-Page 'Uçuşlarım: aktif alarm' $userWeb '/MyFlights' -Contains @('>Aktif<', '<strong>200 USD</strong>', 'Alarmı kaldır')
+        $page = Get-WebText $userWeb '/MyFlights'
+        $webAlertId = [regex]::Match($page.Body, 'name="alertId" value="(\d+)"').Groups[1].Value
+        Test-Page "Uçuşlarım: B, A'nın seferini ve alarmını görmez" $userWebB '/MyFlights' -Missing @($webFlight, 'Alarmı kaldır')
+        Test-WebAction "Alarm: B, A'nın alarmını silemez" $userWebB '/MyFlights/RemoveAlert' @{ alertId = $webAlertId } '/MyFlights' 'Alarm bulunamadı.'
+
+        $overrideFields.price = '150'
+        Test-WebAction 'Yönetici: sahte fiyat 150' $adminWeb '/Admin/SetOverride' $overrideFields.Clone() '/Admin/Alerts' 'Sahte fiyat kaydedildi'
+        Test-WebAction 'Yönetici: alarmları kontrol et' $adminWeb '/Admin/CheckAlerts' @{} '/Admin/Alerts' 'Kontrol tamamlandı'
+
+        $message = "$webFlight fiyatı hedefinize indi: 150 USD (hedef 200 USD)"
+        Test-Page 'Uçuşlarım: tetiklenen alarm ve son fiyat' $userWeb '/MyFlights' -Contains @('>Tetiklendi<', 'Son fiyat: 150 USD', 'aria-label="Bildirimler, 1 okunmamış"')
+        Test-Page 'Bildirimler: yeni bildirim vurgulu' $userWeb '/Notifications' -Contains @($message, 'notification-unread', 'Tümünü okundu say')
+        Test-Page "Bildirimler: B, A'nın bildirimini görmez" $userWebB '/Notifications' -Missing @($message)
+
+        $page = Get-WebText $userWeb '/Notifications'
+        $webNoteId = [regex]::Match($page.Body, 'name="id" value="(\d+)"').Groups[1].Value
+        Test-WebAction "Bildirim: B, A'nınkini okundu yapamaz" $userWebB '/Notifications/Read' @{ id = $webNoteId } '/Notifications' 'Bildirim bulunamadı.'
+        $r = Send-WebForm $userWeb '/Notifications/Read' @{ id = $webNoteId }
+        Test-Redirect 'Web' 'Bildirim: A okundu yapar' $r '/Notifications'
+        Test-Page 'Zilde okunmamış kalmaz' $userWeb '/Notifications' -Contains @($message, 'aria-label="Bildirimler"') -Missing @('notification-unread', 'Tümünü okundu say')
+        $r = Send-WebForm $userWeb '/Notifications/ReadAll'
+        Test-Redirect 'Web' 'Bildirim: tümünü okundu say' $r '/Notifications'
+
+        Test-WebAction 'Alarm: A kaldırır' $userWeb '/MyFlights/RemoveAlert' @{ alertId = $webAlertId } '/MyFlights' 'Fiyat alarmı kaldırıldı.'
+        Test-Page 'Uçuşlarım: alarm formu geri gelir' $userWeb '/MyFlights' -Contains @('Alarm kur') -Missing @('Alarmı kaldır')
+
+        Test-WebAction 'Yönetici: sahte fiyatı kaldırır' $adminWeb '/Admin/RemoveOverride' $overrideFields.Clone() '/Admin/Alerts' 'Sahte fiyat kaldırıldı.'
+        Test-Page 'Yönetici: listede sahte fiyat kalmaz' $adminWeb '/Admin/Alerts' -Missing @('ZZ9907')
+        $webOverrideSet = $false
+    }
+    else {
+        Add-Check 'Web' 'Fiyat alarmı ve bildirim akışı' 'yönetici girişi' 'yönetici girişi yapılamadı' 'SKIP'
     }
 
     # ---- Hesap kilitleme (yalnızca bu betiğin açtığı hesaplarda) ---------------
@@ -680,6 +804,10 @@ finally {
     if ($overrideSet) {
         $null = Send-SmokeRequest $api 'DELETE' $overridePath -Token $adminToken
     }
+    if ($webOverrideSet) {
+        $webOverridePath = "$ApiUrl/api/admin/price-override?flightNumber=$([Uri]::EscapeDataString($webFlight))&date=$alertDate"
+        $null = Send-SmokeRequest $api 'DELETE' $webOverridePath -Token $adminToken
+    }
 
     # ---- Temizlik: test kullanıcılarının uçuş kayıtları -----------------------
     foreach ($label in @($tokens.Keys | Sort-Object)) {
@@ -747,8 +875,8 @@ $lines.Add('```sql')
 $lines.Add('SELECT "Email" FROM "AspNetUsers" WHERE "Email" LIKE ''smoke-%@example.com'';')
 $lines.Add('DELETE FROM "AspNetUsers" WHERE "Email" LIKE ''smoke-%@example.com'';')
 $lines.Add('-- Testin ortak Flights ve PriceHistory tablolarında bıraktığı satırlar (bildirimler kullanıcıyla silinir):')
-$lines.Add('DELETE FROM "Flights" WHERE "FlightNumber" IN (''ZZ 9901'', ''ZZ 9902'', ''ZZ 9904'');')
-$lines.Add('DELETE FROM "PriceHistory" WHERE "FlightNumber" = ''ZZ 9904'';')
+$lines.Add('DELETE FROM "Flights" WHERE "FlightNumber" IN (''ZZ 9901'', ''ZZ 9902'', ''ZZ 9904'', ''ZZ 9907'');')
+$lines.Add('DELETE FROM "PriceHistory" WHERE "FlightNumber" IN (''ZZ 9904'', ''ZZ 9907'');')
 $lines.Add('```')
 
 [System.IO.File]::WriteAllText($reportPath, ($lines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($false)))

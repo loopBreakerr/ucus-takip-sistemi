@@ -2,12 +2,12 @@
 
 Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 
-- Tarih: 12.12.2026 11:45
-- Test edilen sürüm (commit): ce2b3c6
+- Tarih: 12.12.2026 12:00
+- Test edilen sürüm (commit): 9838b99
 - API: https://localhost:7114
 - Web: https://localhost:7107
 - Not: http://localhost:5199 isteği https://localhost:7114 adresine yönlendirildi (307); testler bu adreste yapıldı.
-- **Toplam 126 kontrol: 126 PASS, 0 FAIL, 0 SKIP.**
+- **Toplam 177 kontrol: 177 PASS, 0 FAIL, 0 SKIP.**
 
 | No | Bölüm | Kontrol | Beklenen | Gelen | Sonuç |
 |---:|---|---|---|---|---|
@@ -113,40 +113,91 @@ Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 | 100 | Web | Ziyaretçi: GET /Map | 200 | 200 | PASS |
 | 101 | Web | Ziyaretçi: GET /Account/Login | 200 | 200 | PASS |
 | 102 | Web | Ziyaretçi: GET /MyFlights | 302 → /Account/Login | 302 → /Account/Login | PASS |
-| 103 | Web | Ziyaretçi: GET /Admin/Users | 302 → /Account/Login | 302 → /Account/Login | PASS |
-| 104 | Web | Normal kullanıcı: giriş formu | 302 → / | 302 → / | PASS |
-| 105 | Web | Normal kullanıcı: GET /MyFlights | 200 | 200 | PASS |
-| 106 | Web | Normal kullanıcı: GET /Admin/Users | 302 → /Account/AccessDenied | 302 → /Account/AccessDenied | PASS |
-| 107 | Web | Yönetici: giriş formu | 302 → / | 302 → / | PASS |
-| 108 | Web | Yönetici: GET /Admin/Users | 200, test kullanıcısı listede | 200 | PASS |
-| 109 | API | Kilit testi: API kilidi hesabı açılır | 201 | 201 | PASS |
-| 110 | API | Yanlış şifre, 1-4. deneme | 401 401 401 401 | 401 401 401 401 | PASS |
-| 111 | API | Yanlış şifre, 5. deneme (kilitlenir) | 423, hata mesajı | 423 | PASS |
-| 112 | API | Kilitliyken doğru şifre | 423, hata mesajı | 423 | PASS |
-| 113 | API | Kilitliyken yanlış şifre | 423, hata mesajı | 423 | PASS |
-| 114 | Web | API'de kilitlenen hesap web'de de kilitli (doğru şifre) | 200, kilit mesajı | 200 | PASS |
-| 115 | Web | Kilitli hesapla oturum açılmamış | 302 → /Account/Login | 302 → /Account/Login | PASS |
-| 116 | API | Kilit testi: web kilidi hesabı açılır | 201 | 201 | PASS |
-| 117 | Web | 5 yanlış denemede web'de kilitlenir | 200, kilit mesajı | 200 | PASS |
-| 118 | API | Web'de kilitlenen hesap API'de de kilitli (doğru şifre) | 423, hata mesajı | 423 | PASS |
-| 119 | API | Kilit testi: sayaç hesabı açılır | 201 | 201 | PASS |
-| 120 | API | Sayaç: 4 yanlış deneme | 401 401 401 401 | 401 401 401 401 | PASS |
-| 121 | API | Sayaç: başka hesaplar kilitliyken doğru giriş | 200, token dolu | 200 | PASS |
-| 122 | API | Sayaç: doğru girişten sonra 4 yanlış deneme daha | 401 401 401 401 | 401 401 401 401 | PASS |
-| 123 | API | Sayaç sıfırlandığı için hâlâ kilitli değil | 200, token dolu | 200 | PASS |
-| 124 | API | Var olmayan e-posta, 6 deneme | 401 401 401 401 401 401 | 401 401 401 401 401 401 | PASS |
-| 125 | API | Temizlik: kullanıcı A listesi boş | 200, kayıt kalmadı | 200 | PASS |
-| 126 | API | Temizlik: kullanıcı B listesi boş | 200, kayıt kalmadı | 200 | PASS |
+| 103 | Web | Ziyaretçi: GET /Notifications | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 104 | Web | Ziyaretçi: GET /Admin/Users | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 105 | Web | Ziyaretçi: GET /Admin/Alerts | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 106 | Web | Ziyaretçi: POST /MyFlights/SetAlert | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 107 | Web | Ziyaretçi: POST /Notifications/ReadAll | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 108 | Web | Ziyaretçi: POST /Admin/CheckAlerts | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 109 | Web | Ziyaretçi: POST /Admin/SetOverride | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 110 | Web | Normal kullanıcı: giriş formu | 302 → / | 302 → / | PASS |
+| 111 | Web | Normal kullanıcı: GET /MyFlights | 200 | 200 | PASS |
+| 112 | Web | Normal kullanıcı: GET /Admin/Users | 302 → /Account/AccessDenied | 302 → /Account/AccessDenied | PASS |
+| 113 | Web | Yönetici: giriş formu | 302 → / | 302 → / | PASS |
+| 114 | Web | Yönetici: GET /Admin/Users | 200, test kullanıcısı listede | 200 | PASS |
+| 115 | Web | Normal kullanıcı: GET /Admin/Alerts | 302 → /Account/AccessDenied | 302 → /Account/AccessDenied | PASS |
+| 116 | Web | Normal kullanıcı: POST /Admin/CheckAlerts | 302 → /Account/AccessDenied | 302 → /Account/AccessDenied | PASS |
+| 117 | Web | Normal kullanıcı: POST /Admin/SetOverride | 302 → /Account/AccessDenied | 302 → /Account/AccessDenied | PASS |
+| 118 | Web | Normal kullanıcı: POST /Admin/RemoveOverride | 302 → /Account/AccessDenied | 302 → /Account/AccessDenied | PASS |
+| 119 | Web | Yönetici: GET /Admin/Alerts | 200 | 200 | PASS |
+| 120 | Web | Alarm: A web akışı için sefer ekler | 201, id döner | 201 | PASS |
+| 121 | Web | İkinci kullanıcı: giriş formu | 302 → / | 302 → / | PASS |
+| 122 | Web | Uçuşlarım: alarm formu görünür | 200; ZZ 9907; Alarm kur | 200 | PASS |
+| 123 | Web | Anti-forgery token olmadan alarm kurulamaz | 400 | 400 | PASS |
+| 124 | Web | Alarm: geçersiz hedef 'abc' | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 125 | Web | Alarm: geçersiz hedef 'abc': mesaj | 200; Alarm kurulamadı | 200 | PASS |
+| 126 | Web | Alarm: geçersiz hedef '0' | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 127 | Web | Alarm: geçersiz hedef '0': mesaj | 200; Alarm kurulamadı | 200 | PASS |
+| 128 | Web | Alarm: geçersiz hedef '-5' | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 129 | Web | Alarm: geçersiz hedef '-5': mesaj | 200; Alarm kurulamadı | 200 | PASS |
+| 130 | Web | Alarm: geçersiz hedef '1.250' | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 131 | Web | Alarm: geçersiz hedef '1.250': mesaj | 200; Alarm kurulamadı | 200 | PASS |
+| 132 | Web | Alarm: B, A'nın seferine kuramaz | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 133 | Web | Alarm: B, A'nın seferine kuramaz: mesaj | 200; Listenizde böyle bir sefer yok. | 200 | PASS |
+| 134 | Web | Yönetici: sahte fiyat 300 | 302 → /Admin/Alerts | 302 → /Admin/Alerts | PASS |
+| 135 | Web | Yönetici: sahte fiyat 300: mesaj | 200; Sahte fiyat kaydedildi | 200 | PASS |
+| 136 | Web | Alarm: A 200 USD hedefle kurar | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 137 | Web | Alarm: A 200 USD hedefle kurar: mesaj | 200; hedefli alarm kuruldu | 200 | PASS |
+| 138 | Web | Uçuşlarım: aktif alarm | 200; >Aktif<; <strong>200 USD</strong>; Alarmı kaldır | 200 | PASS |
+| 139 | Web | Uçuşlarım: B, A'nın seferini ve alarmını görmez | 200; 'ZZ 9907' yok; 'Alarmı kaldır' yok | 200 | PASS |
+| 140 | Web | Alarm: B, A'nın alarmını silemez | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 141 | Web | Alarm: B, A'nın alarmını silemez: mesaj | 200; Alarm bulunamadı. | 200 | PASS |
+| 142 | Web | Yönetici: sahte fiyat 150 | 302 → /Admin/Alerts | 302 → /Admin/Alerts | PASS |
+| 143 | Web | Yönetici: sahte fiyat 150: mesaj | 200; Sahte fiyat kaydedildi | 200 | PASS |
+| 144 | Web | Yönetici: alarmları kontrol et | 302 → /Admin/Alerts | 302 → /Admin/Alerts | PASS |
+| 145 | Web | Yönetici: alarmları kontrol et: mesaj | 200; Kontrol tamamlandı | 200 | PASS |
+| 146 | Web | Uçuşlarım: tetiklenen alarm ve son fiyat | 200; >Tetiklendi<; Son fiyat: 150 USD; aria-label="Bildirimler, 1 okunmamış" | 200 | PASS |
+| 147 | Web | Bildirimler: yeni bildirim vurgulu | 200; ZZ 9907 fiyatı hedefinize indi: 150 USD (hedef 200 USD); notification-unread; Tümünü okundu say | 200 | PASS |
+| 148 | Web | Bildirimler: B, A'nın bildirimini görmez | 200; 'ZZ 9907 fiyatı hedefinize indi: 150 USD (hedef 200 USD)' yok | 200 | PASS |
+| 149 | Web | Bildirim: B, A'nınkini okundu yapamaz | 302 → /Notifications | 302 → /Notifications | PASS |
+| 150 | Web | Bildirim: B, A'nınkini okundu yapamaz: mesaj | 200; Bildirim bulunamadı. | 200 | PASS |
+| 151 | Web | Bildirim: A okundu yapar | 302 → /Notifications | 302 → /Notifications | PASS |
+| 152 | Web | Zilde okunmamış kalmaz | 200; ZZ 9907 fiyatı hedefinize indi: 150 USD (hedef 200 USD); aria-label="Bildirimler"; 'notification-unread' yok; 'Tümünü okundu say' yok | 200 | PASS |
+| 153 | Web | Bildirim: tümünü okundu say | 302 → /Notifications | 302 → /Notifications | PASS |
+| 154 | Web | Alarm: A kaldırır | 302 → /MyFlights | 302 → /MyFlights | PASS |
+| 155 | Web | Alarm: A kaldırır: mesaj | 200; Fiyat alarmı kaldırıldı. | 200 | PASS |
+| 156 | Web | Uçuşlarım: alarm formu geri gelir | 200; Alarm kur; 'Alarmı kaldır' yok | 200 | PASS |
+| 157 | Web | Yönetici: sahte fiyatı kaldırır | 302 → /Admin/Alerts | 302 → /Admin/Alerts | PASS |
+| 158 | Web | Yönetici: sahte fiyatı kaldırır: mesaj | 200; Sahte fiyat kaldırıldı. | 200 | PASS |
+| 159 | Web | Yönetici: listede sahte fiyat kalmaz | 200; 'ZZ9907' yok | 200 | PASS |
+| 160 | API | Kilit testi: API kilidi hesabı açılır | 201 | 201 | PASS |
+| 161 | API | Yanlış şifre, 1-4. deneme | 401 401 401 401 | 401 401 401 401 | PASS |
+| 162 | API | Yanlış şifre, 5. deneme (kilitlenir) | 423, hata mesajı | 423 | PASS |
+| 163 | API | Kilitliyken doğru şifre | 423, hata mesajı | 423 | PASS |
+| 164 | API | Kilitliyken yanlış şifre | 423, hata mesajı | 423 | PASS |
+| 165 | Web | API'de kilitlenen hesap web'de de kilitli (doğru şifre) | 200, kilit mesajı | 200 | PASS |
+| 166 | Web | Kilitli hesapla oturum açılmamış | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 167 | API | Kilit testi: web kilidi hesabı açılır | 201 | 201 | PASS |
+| 168 | Web | 5 yanlış denemede web'de kilitlenir | 200, kilit mesajı | 200 | PASS |
+| 169 | API | Web'de kilitlenen hesap API'de de kilitli (doğru şifre) | 423, hata mesajı | 423 | PASS |
+| 170 | API | Kilit testi: sayaç hesabı açılır | 201 | 201 | PASS |
+| 171 | API | Sayaç: 4 yanlış deneme | 401 401 401 401 | 401 401 401 401 | PASS |
+| 172 | API | Sayaç: başka hesaplar kilitliyken doğru giriş | 200, token dolu | 200 | PASS |
+| 173 | API | Sayaç: doğru girişten sonra 4 yanlış deneme daha | 401 401 401 401 | 401 401 401 401 | PASS |
+| 174 | API | Sayaç sıfırlandığı için hâlâ kilitli değil | 200, token dolu | 200 | PASS |
+| 175 | API | Var olmayan e-posta, 6 deneme | 401 401 401 401 401 401 | 401 401 401 401 401 401 | PASS |
+| 176 | API | Temizlik: kullanıcı A listesi boş | 200, kayıt kalmadı | 200 | PASS |
+| 177 | API | Temizlik: kullanıcı B listesi boş | 200, kayıt kalmadı | 200 | PASS |
 
 ## Test verisi temizliği
 
 Uçuş listesi kayıtlarını betik siler. Kullanıcı silen bir uç nokta olmadığından şu hesaplar veritabanında kalır:
 
-- smoke-20261212-114508-a@example.com
-- smoke-20261212-114508-b@example.com
-- smoke-20261212-114508-kilit@example.com
-- smoke-20261212-114508-webkilit@example.com
-- smoke-20261212-114508-sayac@example.com
+- smoke-20261212-120057-a@example.com
+- smoke-20261212-120057-b@example.com
+- smoke-20261212-120057-kilit@example.com
+- smoke-20261212-120057-webkilit@example.com
+- smoke-20261212-120057-sayac@example.com
 
 pgAdmin'de önce kontrol edip sonra silmek için (rol bağlantıları kendiliğinden silinir):
 
@@ -154,6 +205,6 @@ pgAdmin'de önce kontrol edip sonra silmek için (rol bağlantıları kendiliği
 SELECT "Email" FROM "AspNetUsers" WHERE "Email" LIKE 'smoke-%@example.com';
 DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'smoke-%@example.com';
 -- Testin ortak Flights ve PriceHistory tablolarında bıraktığı satırlar (bildirimler kullanıcıyla silinir):
-DELETE FROM "Flights" WHERE "FlightNumber" IN ('ZZ 9901', 'ZZ 9902', 'ZZ 9904');
-DELETE FROM "PriceHistory" WHERE "FlightNumber" = 'ZZ 9904';
+DELETE FROM "Flights" WHERE "FlightNumber" IN ('ZZ 9901', 'ZZ 9902', 'ZZ 9904', 'ZZ 9907');
+DELETE FROM "PriceHistory" WHERE "FlightNumber" IN ('ZZ 9904', 'ZZ 9907');
 ```
