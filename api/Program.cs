@@ -175,7 +175,7 @@ builder.Services
             RoleClaimType = "role"
         };
         // Kullanıcı verisi endpoint'lerinde 401 de { "error": ... } biçiminde döner.
-        string[] jsonChallengePaths = ["/api/userflights", "/api/pricealerts"];
+        string[] jsonChallengePaths = ["/api/userflights", "/api/pricealerts", "/api/admin"];
         options.Events = new JwtBearerEvents
         {
             OnChallenge = async context =>
