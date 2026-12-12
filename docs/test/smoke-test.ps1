@@ -13,6 +13,8 @@
     - Test hesapları silinmez (silme ucu yok); eklenen uçuş kayıtları betik tarafından silinir.
     - Hesap kilitleme yalnızca bu betiğin açtığı test hesaplarında denenir; yönetici hesabı kilitlenmez.
       Kilidi açmak beklenmez: normal giriş yeni bir test hesabıyla doğrulanır.
+    - Fiyat alarmı akışı yöneticinin geçici sahte fiyatıyla yürür (sefer ZZ 9904); sahte fiyat sonunda
+      kaldırılır. Alarm kontrolü veritabanındaki tüm aktif alarmları tarar (yalnızca geliştirme ortamı).
 
     Windows PowerShell 5.1 gerekir.
 
@@ -222,6 +224,9 @@ function New-FlightBody {
 
 $flightA = 'ZZ 9901'
 $flightB = 'ZZ 9902'
+$alertFlight = 'ZZ 9904'
+$alertDate = '2027-06-15'
+$overrideSet = $false
 
 try {
     # ---- API: token yok -------------------------------------------------------
@@ -362,6 +367,171 @@ try {
             @{ Name = 'desteklenmeyen havayolu'; Path = 'by-flight?flightNumber=ZZ100' })) {
         $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/aircraft/$($case.Path)"
         Test-Check 'API' "aircraft: $($case.Name)" $r 400
+    }
+
+    # ---- Fiyat alarmı ve bildirim ---------------------------------------------
+    foreach ($case in @(
+            'GET /api/pricealerts', 'POST /api/pricealerts', 'DELETE /api/pricealerts/1',
+            'GET /api/notifications', 'GET /api/notifications/unread-count',
+            'POST /api/notifications/1/read', 'POST /api/notifications/read-all',
+            'POST /api/admin/alerts/check', 'POST /api/admin/price-override')) {
+        $method, $path = $case -split ' ', 2
+        $body = $null
+        if ($method -eq 'POST') { $body = '{}' }
+        $r = Send-SmokeRequest $api $method "$ApiUrl$path" -Json $body
+        Test-Check 'API' "Token yok: $case" $r 401
+    }
+
+    $overrideBody = @{ flightNumber = $alertFlight; date = $alertDate; price = 100 } | ConvertTo-Json -Compress
+    $overridePath = "$ApiUrl/api/admin/price-override?flightNumber=$([Uri]::EscapeDataString($alertFlight))&date=$alertDate"
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/admin/alerts/check" -Token $tokenA
+    Test-Check 'API' 'Normal kullanıcı: POST /api/admin/alerts/check' $r 403
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/admin/price-override" -Json $overrideBody -Token $tokenA
+    Test-Check 'API' 'Normal kullanıcı: POST /api/admin/price-override' $r 403
+    $r = Send-SmokeRequest $api 'DELETE' $overridePath -Token $tokenA
+    Test-Check 'API' 'Normal kullanıcı: DELETE /api/admin/price-override' $r 403
+
+    function Set-TestPrice {
+        param([int]$Price)
+        $body = @{ flightNumber = $alertFlight; date = $alertDate; price = $Price } | ConvertTo-Json -Compress
+        return Send-SmokeRequest $api 'POST' "$ApiUrl/api/admin/price-override" -Json $body -Token $adminToken
+    }
+
+    function Invoke-AlertCheck {
+        param([string]$Name)
+        $response = Send-SmokeRequest $api 'POST' "$ApiUrl/api/admin/alerts/check" -Token $adminToken
+        $ok = ((Get-JsonValue $response.Body 'checked') -ge 1) -and ((Get-JsonValue $response.Body 'failed') -eq 0)
+        Test-Check 'API' $Name $response 200 $ok 'en az 1 alarm bakıldı, hata yok'
+    }
+
+    function Test-Notifications {
+        param([string]$Name, [string]$Token, [int]$Count, [int]$Unread, [string]$Newest)
+
+        $list = Send-SmokeRequest $api 'GET' "$ApiUrl/api/notifications" -Token $Token
+        $items = @(Get-JsonItems $list.Body)
+        $unreadNow = Get-JsonValue (Send-SmokeRequest $api 'GET' "$ApiUrl/api/notifications/unread-count" -Token $Token).Body 'count'
+        $ok = $list.Status -eq 200 -and $items.Count -eq $Count -and $unreadNow -eq $Unread
+        $expected = "$Count bildirim, $Unread okunmamış"
+        $actual = "$($items.Count) bildirim, $unreadNow okunmamış"
+        if ($Newest) {
+            $expected = "$expected; en yeni: $Newest"
+            if ($items.Count -gt 0) { $actual = "$actual; en yeni: $($items[0].message)" }
+            $ok = $ok -and $items.Count -gt 0 -and $items[0].message -eq $Newest
+        }
+        $outcome = 'FAIL'
+        if ($ok) { $outcome = 'PASS' }
+        Add-Check 'API' $Name $expected $actual $outcome
+    }
+
+    function Test-Triggered {
+        param([string]$Name, [bool]$Expected)
+
+        $list = Send-SmokeRequest $api 'GET' "$ApiUrl/api/pricealerts" -Token $tokenA
+        $alert = @(Get-JsonItems $list.Body) | Where-Object { $_.id -eq $alertId }
+        $outcome = 'FAIL'
+        if ($alert -and $alert.isTriggered -eq $Expected) { $outcome = 'PASS' }
+        Add-Check 'API' $Name "isTriggered=$Expected" "isTriggered=$($alert.isTriggered)" $outcome
+    }
+
+    function New-AlertBody {
+        param($UserFlightId, $TargetPrice)
+        return (@{ userFlightId = $UserFlightId; targetPrice = $TargetPrice } | ConvertTo-Json -Compress)
+    }
+
+    # Sahte fiyat alarmdan ÖNCE hedefin üstüne konur: arka plan kontrolü araya girse de tetiklemez.
+    if ($adminReady) {
+        $r = Set-TestPrice 300
+        $overrideSet = $r.Status -eq 200
+        Test-Check 'API' 'Yönetici: sahte fiyat 300 tanımlar' $r 200
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/admin/price-override" -Json '{"flightNumber":"ZZ 9904","date":"abc","price":1}' -Token $adminToken
+        Test-Check 'API' 'Yönetici: geçersiz tarihli sahte fiyat' $r 400
+    }
+
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json (New-FlightBody $alertFlight) -Token $tokenA
+    $alertFlightId = Get-JsonValue $r.Body 'id'
+    Test-Check 'API' 'Alarm: A takip edeceği seferi ekler' $r 201 ([bool]$alertFlightId) 'id döner'
+
+    foreach ($bad in @(@{ Name = '0'; Value = 0 }, @{ Name = 'negatif'; Value = -5 }, @{ Name = 'eksik'; Value = $null })) {
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/pricealerts" -Json (New-AlertBody $alertFlightId $bad.Value) -Token $tokenA
+        Test-Check 'API' "Alarm: geçersiz hedef ($($bad.Name))" $r 400
+    }
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/pricealerts" -Json (New-AlertBody $alertFlightId 200) -Token $tokenB
+    Test-Check 'API' "Alarm: B, A'nın seferine alarm kurmayı dener" $r 404
+
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/pricealerts" -Json (New-AlertBody $alertFlightId 200) -Token $tokenA
+    $alertId = Get-JsonValue $r.Body 'id'
+    Test-Check 'API' 'Alarm: A hedef 200 USD ile kurar' $r 201 ([bool]$alertId) 'id döner'
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/pricealerts" -Json (New-AlertBody $alertFlightId 150) -Token $tokenA
+    Test-Check 'API' 'Alarm: aynı sefere ikinci alarm' $r 409
+
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/pricealerts" -Token $tokenA
+    $mine = @(Get-JsonItems $r.Body) | Where-Object { $_.id -eq $alertId }
+    Test-Check 'API' 'Alarm: A kendi alarmını sefer bilgisiyle görür' $r 200 ($mine.flightNumber -eq $alertFlight -and $mine.from -eq 'IST') 'sefer bilgisi'
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/pricealerts" -Token $tokenB
+    $theirs = @(Get-JsonItems $r.Body) | Where-Object { $_.id -eq $alertId }
+    Test-Check 'API' "Alarm: B'nin listesinde A'nın alarmı yok" $r 200 (-not $theirs) 'alarm yok'
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/pricealerts/$alertId" -Token $tokenB
+    Test-Check 'API' "Alarm: B, A'nın alarmını silmeyi dener" $r 404
+
+    if ($adminReady) {
+        Invoke-AlertCheck 'Kontrol: fiyat 300, hedefin üstünde'
+        Test-Notifications 'Fiyat hedefin üstündeyken bildirim yok' $tokenA 0 0
+
+        $r = Set-TestPrice 150
+        Test-Check 'API' 'Sahte fiyat 150 (hedefin altı)' $r 200
+        Invoke-AlertCheck 'Kontrol: fiyat 150'
+        Test-Notifications 'Bildirim oluştu' $tokenA 1 1 "$alertFlight fiyatı hedefinize indi: 150 USD (hedef 200 USD)"
+        Test-Triggered 'Alarm tetiklendi durumunda' $true
+
+        Invoke-AlertCheck 'Kontrol tekrar: fiyat hâlâ 150'
+        Test-Notifications 'Aynı düşüş için yeni bildirim yok' $tokenA 1 1
+
+        $r = Set-TestPrice 250
+        Test-Check 'API' 'Sahte fiyat 250 (hedefin üstü)' $r 200
+        Invoke-AlertCheck 'Kontrol: fiyat 250'
+        Test-Triggered 'Alarm yeniden kuruldu' $false
+        Test-Notifications 'Fiyat yükselince bildirim yok' $tokenA 1 1
+
+        $r = Set-TestPrice 180
+        Test-Check 'API' 'Sahte fiyat 180 (yeniden altı)' $r 200
+        Invoke-AlertCheck 'Kontrol: fiyat 180'
+        Test-Notifications 'İkinci düşüşte yeniden bildirim' $tokenA 2 2 "$alertFlight fiyatı hedefinize indi: 180 USD (hedef 200 USD)"
+
+        Test-Notifications "B, A'nın bildirimlerini görmez" $tokenB 0 0
+        $list = Send-SmokeRequest $api 'GET' "$ApiUrl/api/notifications" -Token $tokenA
+        $noteId = @(Get-JsonItems $list.Body)[0].id
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/notifications/$noteId/read" -Token $tokenB
+        Test-Check 'API' "B, A'nın bildirimini okundu yapamaz" $r 404
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/notifications/$noteId/read" -Token $tokenA
+        Test-Check 'API' 'A bir bildirimi okundu yapar' $r 204
+        Test-Notifications 'Okunmamış sayısı 1' $tokenA 2 1
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/notifications/read-all" -Token $tokenA
+        Test-Check 'API' 'A tümünü okundu yapar' $r 200 ((Get-JsonValue $r.Body 'updated') -eq 1) '1 kayıt'
+        Test-Notifications 'Okunmamış sayısı 0' $tokenA 2 0
+    }
+    else {
+        Add-Check 'API' 'Alarm akışı (kontrol ve bildirim)' 'yönetici girişi' 'yönetici girişi yapılamadı' 'SKIP'
+    }
+
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/pricealerts/$alertId" -Token $tokenA
+    Test-Check 'API' 'Alarm: sahibi siler' $r 204
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/pricealerts/$alertId" -Token $tokenA
+    Test-Check 'API' 'Alarm: silinmiş alarmı tekrar silme' $r 404
+
+    # Sefer listeden çıkarılınca alarmı da silinmeli.
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/pricealerts" -Json (New-AlertBody $alertFlightId 200) -Token $tokenA
+    Test-Check 'API' 'Alarm: silinen alarmın yerine yenisi kurulur' $r 201
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/userflights/$alertFlightId" -Token $tokenA
+    Test-Check 'API' 'Alarm: sefer listeden çıkarılır' $r 204
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/pricealerts" -Token $tokenA
+    Test-Check 'API' 'Alarm: seferle birlikte alarm da silinir' $r 200 (@(Get-JsonItems $r.Body).Count -eq 0) 'alarm kalmadı'
+
+    if ($adminReady) {
+        $r = Send-SmokeRequest $api 'DELETE' $overridePath -Token $adminToken
+        if ($r.Status -eq 204) { $overrideSet = $false }
+        Test-Check 'API' 'Yönetici: sahte fiyatı kaldırır' $r 204
+        $r = Send-SmokeRequest $api 'DELETE' $overridePath -Token $adminToken
+        Test-Check 'API' 'Yönetici: olmayan sahte fiyatı kaldırma' $r 404
     }
 
     # ---- Web: ziyaretçi -------------------------------------------------------
@@ -506,6 +676,11 @@ catch {
     Add-Check '-' 'Betik yarıda kaldı' 'tamamlanmalı' $_.Exception.Message 'FAIL'
 }
 finally {
+    # Test yarıda kaldıysa sahte fiyat bellekte kalmasın.
+    if ($overrideSet) {
+        $null = Send-SmokeRequest $api 'DELETE' $overridePath -Token $adminToken
+    }
+
     # ---- Temizlik: test kullanıcılarının uçuş kayıtları -----------------------
     foreach ($label in @($tokens.Keys | Sort-Object)) {
         if (-not $tokens[$label]) { continue }
@@ -571,8 +746,9 @@ $lines.Add('')
 $lines.Add('```sql')
 $lines.Add('SELECT "Email" FROM "AspNetUsers" WHERE "Email" LIKE ''smoke-%@example.com'';')
 $lines.Add('DELETE FROM "AspNetUsers" WHERE "Email" LIKE ''smoke-%@example.com'';')
-$lines.Add('-- Testin ortak Flights tablosunda bıraktığı iki sefer:')
-$lines.Add('DELETE FROM "Flights" WHERE "FlightNumber" IN (''ZZ 9901'', ''ZZ 9902'');')
+$lines.Add('-- Testin ortak Flights ve PriceHistory tablolarında bıraktığı satırlar (bildirimler kullanıcıyla silinir):')
+$lines.Add('DELETE FROM "Flights" WHERE "FlightNumber" IN (''ZZ 9901'', ''ZZ 9902'', ''ZZ 9904'');')
+$lines.Add('DELETE FROM "PriceHistory" WHERE "FlightNumber" = ''ZZ 9904'';')
 $lines.Add('```')
 
 [System.IO.File]::WriteAllText($reportPath, ($lines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
