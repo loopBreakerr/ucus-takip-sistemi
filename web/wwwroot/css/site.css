@@ -74,3 +74,27 @@ body {
 .price-alert .form-control {
   min-width: 6.5rem;
 }
+
+/* Bildirim zili ve listesi. */
+.notification-bell {
+  position: relative;
+  display: inline-flex;
+  padding: .35rem .5rem;
+}
+
+.notification-count {
+  position: absolute;
+  top: -.15rem;
+  right: -.35rem;
+  font-size: .65rem;
+}
+
+.notification-unread {
+  background-color: var(--bs-warning-bg-subtle);
+  border-left: .3rem solid var(--bs-warning);
+}
+
+.notification-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
