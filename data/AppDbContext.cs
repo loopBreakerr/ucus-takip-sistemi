@@ -16,6 +16,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
     public DbSet<UserFlight> UserFlights => Set<UserFlight>();
     public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
     public DbSet<PriceHistory> PriceHistories => Set<PriceHistory>();
+    public DbSet<PriceOverride> PriceOverrides => Set<PriceOverride>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ApiUsage> ApiUsages => Set<ApiUsage>();
     public DbSet<SearchCache> SearchCaches => Set<SearchCache>();
@@ -110,6 +111,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
             e.Property(x => x.FlightNumber).IsRequired().HasMaxLength(10).HasDefaultValue("");
             e.Property(x => x.Source).IsRequired().HasMaxLength(20).HasDefaultValue("");
             e.HasIndex(x => new { x.Origin, x.Destination, x.TravelDate, x.CheckedAt });
+        });
+
+        builder.Entity<PriceOverride>(e =>
+        {
+            e.ToTable("PriceOverrides");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.FlightNumber).IsRequired().HasMaxLength(10);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.FlightNumber, x.TravelDate }).IsUnique();
         });
 
         builder.Entity<Notification>(e =>

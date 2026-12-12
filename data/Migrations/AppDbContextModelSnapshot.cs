@@ -461,6 +461,37 @@ namespace UcusTakip.Data.Migrations
                     b.ToTable("PriceHistory", (string)null);
                 });
 
+            modelBuilder.Entity("UcusTakip.Data.Entities.PriceOverride", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FlightNumber")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly>("TravelDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FlightNumber", "TravelDate")
+                        .IsUnique();
+
+                    b.ToTable("PriceOverrides", (string)null);
+                });
+
             modelBuilder.Entity("UcusTakip.Data.Entities.SearchCache", b =>
                 {
                     b.Property<int>("Id")
