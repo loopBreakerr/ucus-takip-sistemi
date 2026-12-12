@@ -53,5 +53,10 @@ public record AddToListButtonModel(FlightOfferDto Flight, string From, string To
 public class MyFlightsViewModel
 {
     public IReadOnlyList<UserFlightItem> Flights { get; set; } = [];
+
+    /// <summary>Anahtar: seferin Id'si. Aktif alarm varsa o, yoksa en son pasifleşen.</summary>
+    public IReadOnlyDictionary<int, PriceAlertItem> Alerts { get; set; } = new Dictionary<int, PriceAlertItem>();
+
+    public IReadOnlyDictionary<int, PriceCheck> LastChecks { get; set; } = new Dictionary<int, PriceCheck>();
     public string? ErrorMessage { get; set; }
 }

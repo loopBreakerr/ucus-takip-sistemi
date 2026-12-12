@@ -28,6 +28,7 @@ else
                     <th>Kalkış</th>
                     <th>Varış</th>
                     <th>Kayıttaki fiyat</th>
+                    <th>Fiyat alarmı</th>
                     <th><span class="visually-hidden">İşlem</span></th>
                 </tr>
             </thead>
@@ -42,6 +43,9 @@ else
                         <td data-label="Varış"><span>@flight.ArrivalTime.ToString("dd.MM.yyyy HH:mm")</span></td>
                         <td data-label="Kayıttaki fiyat">
                             <span>@(flight.Price is { } price ? FlightFormat.Price(price, flight.Currency ?? "") : "—")</span>
+                        </td>
+                        <td data-label="Fiyat alarmı">
+                            <partial name="_PriceAlert" model="new PriceAlertCell(flight, Model.Alerts.GetValueOrDefault(flight.Id), Model.LastChecks.GetValueOrDefault(flight.Id))" />
                         </td>
                         <td>
                             <div class="d-flex flex-wrap gap-2">

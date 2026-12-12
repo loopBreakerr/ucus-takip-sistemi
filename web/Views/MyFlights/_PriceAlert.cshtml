@@ -1,0 +1,57 @@
+@model PriceAlertCell
+@{
+    var alert = Model.Alert;
+    var departed = UcusTakip.Data.Services.PriceAlertService.HasDeparted(Model.Flight.DepartureTime);
+}
+
+@if (alert is not null)
+{
+    <div class="price-alert">
+        <div>
+            @if (!alert.IsActive)
+            {
+                <span class="badge text-bg-secondary">Pasif (kalkış geçti)</span>
+            }
+            else if (alert.IsTriggered)
+            {
+                <span class="badge text-bg-success">Tetiklendi</span>
+            }
+            else
+            {
+                <span class="badge text-bg-primary">Aktif</span>
+            }
+            <span class="text-nowrap ms-1">Hedef: <strong>@FlightFormat.Price(alert.TargetPrice, alert.Currency)</strong></span>
+        </div>
+        <div class="small text-muted my-1">
+            @if (Model.LastCheck is { } check)
+            {
+                <text>Son fiyat: @FlightFormat.Price(check.Price, check.Currency)
+                <span class="text-nowrap">(@check.CheckedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</span></text>
+            }
+            else
+            {
+                <text>Henüz kontrol edilmedi</text>
+            }
+        </div>
+        <form asp-controller="MyFlights" asp-action="RemoveAlert" method="post" class="m-0">
+            <input type="hidden" name="alertId" value="@alert.Id" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary"
+                    aria-label="@Model.Flight.FlightNumber alarmını kaldır">Alarmı kaldır</button>
+        </form>
+    </div>
+}
+else if (departed)
+{
+    <span class="small text-muted">Kalkış geçti, alarm kurulamaz.</span>
+}
+else
+{
+    <form asp-controller="MyFlights" asp-action="SetAlert" method="post" class="price-alert m-0">
+        <input type="hidden" name="userFlightId" value="@Model.Flight.Id" />
+        <div class="input-group input-group-sm">
+            <input type="text" name="targetPrice" class="form-control" inputmode="decimal" maxlength="10"
+                   placeholder="Hedef (USD)" aria-label="@Model.Flight.FlightNumber için hedef fiyat (USD)" required />
+            <button type="submit" class="btn btn-outline-primary">Alarm kur</button>
+        </div>
+    </form>
+}

@@ -37,6 +37,13 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<int>>(IdentitySetup.C
 // Kişisel uçuş listesi: api ile aynı servis, doğrudan veritabanı (HTTP çağrısı yok).
 builder.Services.AddUserFlights();
 
+// Fiyat alarmları ve bildirimler: api ile aynı servisler, doğrudan veritabanı. Alarm kontrolü burada yalnızca
+// yönetici sayfasındaki düğmeyle çalışır; günlük arka plan görevi api'dedir.
+builder.Services.AddPriceAlerts();
+builder.Services.AddAlertChecks(builder.Configuration["Alerts:Provider"],
+    builder.Configuration.GetValue<double?>("Alerts:IntervalHours"),
+    builder.Configuration.GetValue<double?>("Flights:CacheHours"));
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";

@@ -20,6 +20,9 @@ public record PriceAlertItem(
     string To,
     DateTime DepartureTime);
 
+/// <summary>Bir seferin son alarm kontrolünde görülen fiyatı. CheckedAt UTC'dir.</summary>
+public record PriceCheck(decimal Price, string Currency, DateTime CheckedAt);
+
 public enum PriceAlertAddStatus
 {
     Added,
@@ -108,6 +111,34 @@ public class PriceAlertService(AppDbContext db)
                 a.TriggeredAt != null, a.TriggeredAt, a.CreatedAt,
                 a.UserFlight.FlightNumber, a.UserFlight.Airline, a.Origin, a.Destination, a.UserFlight.DepartureTime))
             .ToListAsync(cancellation);
+
+    /// <summary>
+    /// Kullanıcının alarm kurduğu seferlerin PriceHistory'deki son fiyatı; anahtar uçuş listesindeki seferin Id'si.
+    /// Henüz kontrol edilmemiş sefer sözlükte yer almaz.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, PriceCheck>> GetLastChecksAsync(
+        int userId, CancellationToken cancellation = default)
+    {
+        var rows = await db.PriceAlerts.AsNoTracking()
+            .Where(a => a.UserId == userId && a.UserFlight != null)
+            .Select(a => new
+            {
+                FlightId = a.UserFlight!.FlightId,
+                Last = db.PriceHistories
+                    .Where(h => h.FlightNumber == a.UserFlight!.Flight.FlightNumber
+                                && h.Origin == a.Origin && h.Destination == a.Destination
+                                && h.TravelDate == a.TravelDate)
+                    .OrderByDescending(h => h.CheckedAt)
+                    .Select(h => new { h.Price, h.Currency, h.CheckedAt })
+                    .FirstOrDefault()
+            })
+            .ToListAsync(cancellation);
+
+        return rows.Where(r => r.Last is not null)
+            .GroupBy(r => r.FlightId)
+            .ToDictionary(g => g.Key,
+                g => new PriceCheck(g.First().Last!.Price, g.First().Last!.Currency ?? Currency, g.First().Last!.CheckedAt));
+    }
 
     /// <summary>Alarmı yalnızca sahibiyse siler. Kayıt yoksa ya da başkasınınsa false. Bildirimler kalır.</summary>
     public async Task<bool> DeleteAsync(int userId, int id, CancellationToken cancellation = default) =>

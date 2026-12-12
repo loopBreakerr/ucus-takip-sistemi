@@ -7,7 +7,8 @@ using UcusTakip.Web.Models;
 namespace UcusTakip.Web.Controllers;
 
 [Authorize]
-public class MyFlightsController(UserFlightService userFlights, ILogger<MyFlightsController> logger) : Controller
+public class MyFlightsController(
+    UserFlightService userFlights, PriceAlertService priceAlerts, ILogger<MyFlightsController> logger) : Controller
 {
     private const string DbError = "Veritabanına ulaşılamıyor, lütfen daha sonra tekrar deneyin.";
 
@@ -18,6 +19,10 @@ public class MyFlightsController(UserFlightService userFlights, ILogger<MyFlight
         try
         {
             model.Flights = await userFlights.GetForUserAsync(UserId, cancellationToken);
+            model.Alerts = (await priceAlerts.GetForUserAsync(UserId, cancellationToken))
+                .GroupBy(a => a.UserFlightId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.IsActive).ThenByDescending(a => a.CreatedAt).First());
+            model.LastChecks = await priceAlerts.GetLastChecksAsync(UserId, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -82,6 +87,59 @@ public class MyFlightsController(UserFlightService userFlights, ILogger<MyFlight
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Sefer listeden silinemedi.");
+            Flash("danger", DbError);
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetAlert(int userFlightId, string? targetPrice, CancellationToken cancellationToken)
+    {
+        if (!PriceInput.TryParse(targetPrice, out var price))
+        {
+            Flash("danger", $"Alarm kurulamadı. Hedef fiyat için {PriceInput.Error}");
+            return RedirectToAction(nameof(Index));
+        }
+
+        try
+        {
+            var result = await priceAlerts.AddAsync(UserId, userFlightId, price, cancellationToken);
+            switch (result.Status)
+            {
+                case PriceAlertAddStatus.Added:
+                    Flash("success", $"{result.Item!.FlightNumber} için {FlightFormat.Price(result.Item.TargetPrice, result.Item.Currency)} hedefli alarm kuruldu.");
+                    break;
+                case PriceAlertAddStatus.Duplicate:
+                    Flash("warning", result.Error!);
+                    break;
+                default:
+                    Flash("danger", result.Error!);
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Fiyat alarmı kurulamadı.");
+            Flash("danger", DbError);
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveAlert(int alertId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await priceAlerts.DeleteAsync(UserId, alertId, cancellationToken))
+                Flash("success", "Fiyat alarmı kaldırıldı.");
+            else
+                Flash("warning", "Alarm bulunamadı.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Fiyat alarmı silinemedi.");
             Flash("danger", DbError);
         }
 

@@ -64,3 +64,13 @@ body {
     display: block;
   }
 }
+
+/* Uçuşlarım: fiyat alarmı hücresi. */
+.price-alert {
+  min-width: 0;
+  max-width: 16rem;
+}
+
+.price-alert .form-control {
+  min-width: 6.5rem;
+}
