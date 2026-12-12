@@ -368,6 +368,9 @@ namespace UcusTakip.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<int?>("FlightId")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -385,10 +388,17 @@ namespace UcusTakip.Data.Migrations
                     b.Property<DateOnly>("TravelDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("TriggeredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "FlightId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" AND \"FlightId\" IS NOT NULL");
 
                     b.HasIndex("UserId", "IsActive");
 
@@ -415,6 +425,13 @@ namespace UcusTakip.Data.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<string>("FlightNumber")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("");
+
                     b.Property<bool>("IsSimulated")
                         .HasColumnType("boolean");
 
@@ -426,6 +443,13 @@ namespace UcusTakip.Data.Migrations
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("");
 
                     b.Property<DateOnly>("TravelDate")
                         .HasColumnType("date");
@@ -608,7 +632,14 @@ namespace UcusTakip.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("UcusTakip.Data.Entities.UserFlight", "UserFlight")
+                        .WithMany()
+                        .HasForeignKey("UserId", "FlightId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.Navigation("User");
+
+                    b.Navigation("UserFlight");
                 });
 
             modelBuilder.Entity("UcusTakip.Data.Entities.UserFlight", b =>

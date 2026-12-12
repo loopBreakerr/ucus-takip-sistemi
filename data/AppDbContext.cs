@@ -84,9 +84,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
             e.Property(x => x.Currency).HasMaxLength(3);
             e.Property(x => x.IsActive).HasDefaultValue(true);
             e.HasIndex(x => new { x.UserId, x.IsActive });
+            // Bir seferde aynı anda tek aktif alarm.
+            e.HasIndex(x => new { x.UserId, x.FlightId })
+                .IsUnique()
+                .HasFilter("\"IsActive\" AND \"FlightId\" IS NOT NULL");
             e.HasOne(x => x.User)
                 .WithMany(u => u.PriceAlerts)
                 .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            // Sefer listeden çıkarılınca alarmı da silinir.
+            e.HasOne(x => x.UserFlight)
+                .WithMany()
+                .HasForeignKey(x => new { x.UserId, x.FlightId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -98,6 +107,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
             e.Property(x => x.Destination).IsRequired().HasMaxLength(3);
             e.Property(x => x.Price).HasPrecision(18, 2);
             e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.FlightNumber).IsRequired().HasMaxLength(10).HasDefaultValue("");
+            e.Property(x => x.Source).IsRequired().HasMaxLength(20).HasDefaultValue("");
             e.HasIndex(x => new { x.Origin, x.Destination, x.TravelDate, x.CheckedAt });
         });
 

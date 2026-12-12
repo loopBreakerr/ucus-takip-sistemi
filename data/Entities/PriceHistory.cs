@@ -10,6 +10,12 @@ public class PriceHistory
 
     public DateOnly TravelDate { get; set; }
 
+    /// <summary>Ör. TK 1865.</summary>
+    public string FlightNumber { get; set; } = string.Empty;
+
+    /// <summary>Fiyatın geldiği yer: "simulated", "cache" ya da "override".</summary>
+    public string Source { get; set; } = string.Empty;
+
     public decimal Price { get; set; }
 
     public string? Currency { get; set; }
