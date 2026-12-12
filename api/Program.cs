@@ -118,8 +118,9 @@ builder.Services.AddIdentityCore<ApplicationUser>(IdentitySetup.Configure)
     .AddErrorDescriber<TurkishIdentityErrorDescriber>()
     .AddEntityFrameworkStores<AppDbContext>();
 
-// Kişisel uçuş listesi (UcusTakip.Data, web ile ortak).
+// Kişisel uçuş listesi ve fiyat alarmları (UcusTakip.Data, web ile ortak).
 builder.Services.AddUserFlights();
+builder.Services.AddPriceAlerts();
 
 // JWT kimlik doğrulaması. Jwt:Key yoksa API çökmez; auth endpoint'leri 503 döner.
 JwtSettings jwtSettings;
@@ -147,12 +148,13 @@ builder.Services
             NameClaimType = "email",
             RoleClaimType = "role"
         };
-        // Uçuş listesi endpoint'lerinde 401 de { "error": ... } biçiminde döner.
+        // Kullanıcı verisi endpoint'lerinde 401 de { "error": ... } biçiminde döner.
+        string[] jsonChallengePaths = ["/api/userflights", "/api/pricealerts"];
         options.Events = new JwtBearerEvents
         {
             OnChallenge = async context =>
             {
-                if (!context.Request.Path.StartsWithSegments("/api/userflights"))
+                if (!jsonChallengePaths.Any(path => context.Request.Path.StartsWithSegments(path)))
                     return;
                 context.HandleResponse();
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 using UcusTakip.Api.Models;
 using UcusTakip.Data.Services;
 
@@ -9,7 +8,7 @@ namespace UcusTakip.Api.Controllers;
 [ApiController]
 [Route("api/userflights")]
 [Authorize]
-[ModelStateAsError]
+[ModelStateAsError(Message = "İstek gövdesi okunamadı. Alan biçimlerini kontrol edin (zaman örneği: 2026-12-15T08:30:00).")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
 public class UserFlightsController(UserFlightService userFlights) : ControllerBase
@@ -21,7 +20,7 @@ public class UserFlightsController(UserFlightService userFlights) : ControllerBa
     [ProducesResponseType<IReadOnlyList<UserFlightItem>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken cancellation)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized(new ErrorResponse(InvalidSession));
 
         return Ok(await userFlights.GetForUserAsync(userId, cancellation));
@@ -37,7 +36,7 @@ public class UserFlightsController(UserFlightService userFlights) : ControllerBa
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Add([FromBody] AddUserFlightRequest request, CancellationToken cancellation)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized(new ErrorResponse(InvalidSession));
 
         // .DateTime: gönderilen saat dilimi eki yok sayılır, yazılan saat aynen saklanır.
@@ -62,30 +61,11 @@ public class UserFlightsController(UserFlightService userFlights) : ControllerBa
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellation)
     {
-        if (!TryGetUserId(out var userId))
+        if (!User.TryGetUserId(out var userId))
             return Unauthorized(new ErrorResponse(InvalidSession));
 
         return await userFlights.DeleteAsync(userId, id, cancellation)
             ? NoContent()
             : NotFound(new ErrorResponse("Kayıt bulunamadı."));
-    }
-
-    // Kimlik yalnızca JWT'deki "sub" alanından alınır (MapInboundClaims kapalı).
-    private bool TryGetUserId(out int userId) => int.TryParse(User.FindFirst("sub")?.Value, out userId);
-
-    /// <summary>
-    /// Bozuk JSON ya da okunamayan alanlarda varsayılan ProblemDetails yerine { "error": ... } döner.
-    /// Order, [ApiController]'ın kendi model doğrulama filtresinden (-2000) önce çalışmasını sağlar.
-    /// </summary>
-    private sealed class ModelStateAsErrorAttribute : ActionFilterAttribute
-    {
-        public ModelStateAsErrorAttribute() => Order = -3000;
-
-        public override void OnActionExecuting(ActionExecutingContext context)
-        {
-            if (!context.ModelState.IsValid)
-                context.Result = new BadRequestObjectResult(new ErrorResponse(
-                    "İstek gövdesi okunamadı. Alan biçimlerini kontrol edin (zaman örneği: 2026-12-15T08:30:00)."));
-        }
     }
 }
