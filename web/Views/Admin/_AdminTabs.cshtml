@@ -1,0 +1,12 @@
+@{
+    var action = ViewContext.RouteData.Values["action"] as string;
+}
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link @(action == "Users" ? "active" : "")" asp-controller="Admin" asp-action="Users">Kullanıcılar</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(action == "Alerts" ? "active" : "")" asp-controller="Admin" asp-action="Alerts">Alarmlar ve sahte fiyat</a>
+    </li>
+</ul>

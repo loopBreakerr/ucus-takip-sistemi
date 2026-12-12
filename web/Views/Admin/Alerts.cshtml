@@ -1,0 +1,84 @@
+@model AdminAlertsViewModel
+@{
+    ViewData["Title"] = "Alarmlar ve sahte fiyat";
+}
+
+<partial name="_AdminTabs" />
+
+<h1 class="h3 mb-3">Alarmlar ve sahte fiyat</h1>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h2 class="h5">Alarm kontrolü</h2>
+        <p class="text-muted mb-2">Günlük kontrolü beklemeden tüm aktif alarmları şimdi kontrol eder. Dış servise istek atmaz.</p>
+        <form asp-controller="Admin" asp-action="CheckAlerts" method="post" class="m-0">
+            <button type="submit" class="btn btn-primary">Alarmları şimdi kontrol et</button>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h2 class="h5">Sahte fiyat</h2>
+        <p class="text-muted mb-3">Demo için bir seferin fiyatını belirler; kaldırılana kadar geçerlidir.</p>
+        <form asp-controller="Admin" asp-action="SetOverride" method="post" class="row g-2 align-items-end">
+            <div class="col-12 col-sm-3">
+                <label for="flightNumber" class="form-label">Sefer numarası</label>
+                <input type="text" id="flightNumber" name="flightNumber" class="form-control" maxlength="10" placeholder="TK 1865" required />
+            </div>
+            <div class="col-12 col-sm-3">
+                <label for="date" class="form-label">Tarih</label>
+                <input type="date" id="date" name="date" class="form-control" required />
+            </div>
+            <div class="col-12 col-sm-3">
+                <label for="price" class="form-label">Fiyat (USD)</label>
+                <input type="text" id="price" name="price" class="form-control" inputmode="decimal" maxlength="10" required />
+            </div>
+            <div class="col-12 col-sm-3">
+                <button type="submit" class="btn btn-outline-primary w-100">Sahte fiyatı kaydet</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<h2 class="h5">Geçerli sahte fiyatlar</h2>
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+else if (Model.Overrides.Count == 0)
+{
+    <p class="text-muted">Tanımlı sahte fiyat yok.</p>
+}
+else
+{
+    <table class="table table-striped align-middle table-stack">
+        <thead>
+            <tr>
+                <th>Sefer No</th>
+                <th>Tarih</th>
+                <th>Fiyat</th>
+                <th><span class="visually-hidden">İşlem</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Overrides)
+            {
+                <tr>
+                    <td data-label="Sefer No"><span>@item.FlightNumber</span></td>
+                    <td data-label="Tarih"><span>@item.Date.ToString("dd.MM.yyyy")</span></td>
+                    <td data-label="Fiyat"><span>@FlightFormat.Price(item.Price, "USD")</span></td>
+                    <td>
+                        <form asp-controller="Admin" asp-action="RemoveOverride" method="post" class="m-0">
+                            <input type="hidden" name="flightNumber" value="@item.FlightNumber" />
+                            <input type="hidden" name="date" value="@item.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                    aria-label="@item.FlightNumber sahte fiyatını kaldır">Kaldır</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

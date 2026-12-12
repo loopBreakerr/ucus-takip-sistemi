@@ -4,6 +4,8 @@
     var limitReached = Model.SerpApiUsage is { } used && used >= Model.SerpApiLimit;
 }
 
+<partial name="_AdminTabs" />
+
 <h1 class="h3 mb-3">Kullanıcılar</h1>
 
 <div class="card mb-3 @(limitReached ? "border-warning" : "")" id="serpapi-usage">

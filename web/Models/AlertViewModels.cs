@@ -25,3 +25,9 @@ public static partial class PriceInput
 
 /// <summary>_PriceAlert parçasının modeli: listedeki bir sefer, varsa alarmı ve son kontrol edilen fiyat.</summary>
 public record PriceAlertCell(UserFlightItem Flight, PriceAlertItem? Alert, PriceCheck? LastCheck);
+
+public class AdminAlertsViewModel
+{
+    public IReadOnlyList<UcusTakip.Data.Pricing.PriceOverrideItem> Overrides { get; set; } = [];
+    public string? ErrorMessage { get; set; }
+}
