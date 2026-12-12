@@ -1,10 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using UcusTakip.Api.Models;
 using UcusTakip.Data;
 
-namespace UcusTakip.Api.Services;
+namespace UcusTakip.Data.Pricing;
 
 public interface ISearchCacheService
 {

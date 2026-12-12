@@ -1,6 +1,4 @@
-using UcusTakip.Api.Models;
-
-namespace UcusTakip.Api.Services;
+namespace UcusTakip.Data.Pricing;
 
 public interface IFlightPriceProvider
 {

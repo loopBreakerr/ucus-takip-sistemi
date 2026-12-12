@@ -1,4 +1,4 @@
-namespace UcusTakip.Api.Models;
+namespace UcusTakip.Data.Pricing;
 
 public record FlightOffer(
     string FlightNumber,

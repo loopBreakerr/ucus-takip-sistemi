@@ -75,10 +75,6 @@ using (var providerLoggerFactory = LoggerFactory.Create(b => b.AddConsole()))
     }
 }
 
-// Simüle sağlayıcı alarm kontrolünde de kullanılır; geçici sahte fiyatlar bellekte tutulur.
-builder.Services.AddSingleton<PriceOverrideStore>();
-builder.Services.AddSingleton<SimulatedPriceProvider>();
-
 if (useSerpApi)
 {
     // Zincir: önbellek (Flights:CacheHours, varsayılan 24) → aylık kota (Flights:MonthlyLimit, varsayılan 200) → SerpApi → simüle yedek.
@@ -112,25 +108,18 @@ else
 
 // Fiyat alarmı kontrolü: Alerts:Provider = "Simulated" (varsayılan) ya da "SerpApi" (yalnızca arama önbelleği;
 // hiçbir durumda SerpApi'ye istek atmaz). Alerts:IntervalHours varsayılan 24.
-var alertIntervalHours = builder.Configuration.GetValue<double?>("Alerts:IntervalHours") ?? 24;
-if (!(alertIntervalHours > 0))
-    alertIntervalHours = 24;
 var alertProvider = builder.Configuration["Alerts:Provider"];
-var alertCacheOnly = string.Equals(alertProvider, "SerpApi", StringComparison.OrdinalIgnoreCase);
-if (!alertCacheOnly && !string.IsNullOrWhiteSpace(alertProvider)
+if (!string.IsNullOrWhiteSpace(alertProvider)
+    && !string.Equals(alertProvider, "SerpApi", StringComparison.OrdinalIgnoreCase)
     && !string.Equals(alertProvider, "Simulated", StringComparison.OrdinalIgnoreCase))
 {
     using var alertLoggerFactory = LoggerFactory.Create(b => b.AddConsole());
     alertLoggerFactory.CreateLogger("Alarm")
         .LogWarning("Bilinmeyen Alerts:Provider değeri '{Provider}'; simüle sağlayıcı kullanılıyor.", alertProvider);
 }
-builder.Services.AddSingleton(new AlertOptions(
-    // En az 1 dakika, en çok 30 gün.
-    TimeSpan.FromHours(Math.Clamp(alertIntervalHours, 1.0 / 60, 720)),
-    alertCacheOnly,
-    TimeSpan.FromHours(Math.Max(0, builder.Configuration.GetValue<double?>("Flights:CacheHours") ?? 24))));
-builder.Services.AddScoped<AlertPriceSource>();
-builder.Services.AddScoped<AlertCheckService>();
+builder.Services.AddAlertChecks(alertProvider,
+    builder.Configuration.GetValue<double?>("Alerts:IntervalHours"),
+    builder.Configuration.GetValue<double?>("Flights:CacheHours"));
 builder.Services.AddHostedService<AlertCheckBackgroundService>();
 
 // Bağlantı dizesi User Secrets'tan (ConnectionStrings:Default) okunur; dosyaya yazılmaz.

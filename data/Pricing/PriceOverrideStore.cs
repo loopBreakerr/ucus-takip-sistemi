@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace UcusTakip.Api.Services;
+namespace UcusTakip.Data.Pricing;
 
 /// <summary>
 /// Demo için geçici sahte fiyatlar (sefer numarası + tarih). Yalnızca bellekte tutulur;

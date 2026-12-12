@@ -1,6 +1,4 @@
-using UcusTakip.Api.Models;
-
-namespace UcusTakip.Api.Services;
+namespace UcusTakip.Data.Pricing;
 
 // Gerçek bir API çağrısı yapmaz; aynı (from, to, date) ve aynı gün için hep aynı sahte veriyi üretir.
 // Yöneticinin geçici sahte fiyatları (PriceOverrideStore) arama sonuçlarına da yansır.

@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using UcusTakip.Data;
+using Microsoft.Extensions.Logging;
 using UcusTakip.Data.Entities;
 using UcusTakip.Data.Services;
 
-namespace UcusTakip.Api.Services;
+namespace UcusTakip.Data.Alerts;
 
 /// <summary>Bir kontrol turunun sayıları.</summary>
 /// <param name="Checked">Fiyatına bakılan alarm.</param>
@@ -21,19 +21,29 @@ public record AlertCheckResult(int Checked, int Triggered, int Rearmed, int Skip
 /// </summary>
 public class AlertCheckService(AppDbContext db, AlertPriceSource prices, ILogger<AlertCheckService> logger)
 {
-    // Arka plan görevi ile yönetici isteği aynı anda çalışıp çift bildirim üretmesin.
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    // PostgreSQL danışma kilidinin anahtarı (uygulamaya özgü sabit bir sayı).
+    private const long LockKey = 7_461_001;
 
     public async Task<AlertCheckResult> RunAsync(CancellationToken cancellation)
     {
-        await Gate.WaitAsync(cancellation);
+        // api (arka plan görevi, yönetici ucu) ve web (yönetici sayfası) ayrı süreçlerdir. Aynı anda çalışıp
+        // çift bildirim üretmesinler diye kilit veritabanında, aynı bağlantı açık tutularak alınır.
+        await db.Database.OpenConnectionAsync(cancellation);
         try
         {
-            return await CheckAsync(cancellation);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_lock({LockKey})", cancellation);
+            try
+            {
+                return await CheckAsync(cancellation);
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({LockKey})", CancellationToken.None);
+            }
         }
         finally
         {
-            Gate.Release();
+            await db.Database.CloseConnectionAsync();
         }
     }
 
