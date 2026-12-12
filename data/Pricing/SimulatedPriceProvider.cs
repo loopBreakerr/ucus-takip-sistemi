@@ -35,8 +35,9 @@ public class SimulatedPriceProvider(PriceOverrideStore overrides) : IFlightPrice
 
     public string Source => "simulated";
 
-    public Task<IReadOnlyList<FlightOffer>> SearchAsync(string from, string to, DateOnly date)
+    public async Task<IReadOnlyList<FlightOffer>> SearchAsync(string from, string to, DateOnly date)
     {
+        var forcedPrices = await overrides.GetForSearchAsync(date);
         var today = DateOnly.FromDateTime(DateTime.Today);
 
         var (basePrice, baseDuration) = GetRouteBase(RouteKey(from, to));
@@ -66,7 +67,7 @@ public class SimulatedPriceProvider(PriceOverrideStore overrides) : IFlightPrice
                 flightNumber = $"{airline.Code} {rng.Next(1000, 10000)}";
             } while (!usedNumbers.Add(flightNumber));
 
-            if (overrides.TryGet(flightNumber, date, out var forced))
+            if (forcedPrices.TryGetValue(PriceOverrideStore.Normalize(flightNumber), out var forced))
                 price = forced;
 
             offers.Add(new FlightOffer(
@@ -74,7 +75,7 @@ public class SimulatedPriceProvider(PriceOverrideStore overrides) : IFlightPrice
                 duration, price, "USD", IsSimulated: true));
         }
 
-        return Task.FromResult<IReadOnlyList<FlightOffer>>(offers);
+        return offers;
     }
 
     /// <summary>

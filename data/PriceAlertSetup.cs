@@ -19,8 +19,8 @@ public static class PriceAlertSetup
     public static IServiceCollection AddAlertChecks(
         this IServiceCollection services, string? provider, double? intervalHours, double? cacheHours)
     {
-        services.AddSingleton<PriceOverrideStore>();
-        services.AddSingleton<SimulatedPriceProvider>();
+        services.AddScoped<PriceOverrideStore>();
+        services.AddScoped<SimulatedPriceProvider>();
         services.AddSingleton(AlertOptions.From(provider, intervalHours, cacheHours));
         return services.AddScoped<AlertPriceSource>().AddScoped<AlertCheckService>();
     }

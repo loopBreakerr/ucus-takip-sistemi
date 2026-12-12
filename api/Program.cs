@@ -103,7 +103,7 @@ if (useSerpApi)
 }
 else
 {
-    builder.Services.AddSingleton<IFlightPriceProvider>(sp => sp.GetRequiredService<SimulatedPriceProvider>());
+    builder.Services.AddScoped<IFlightPriceProvider>(sp => sp.GetRequiredService<SimulatedPriceProvider>());
 }
 
 // Fiyat alarmı kontrolü: Alerts:Provider = "Simulated" (varsayılan) ya da "SerpApi" (yalnızca arama önbelleği;

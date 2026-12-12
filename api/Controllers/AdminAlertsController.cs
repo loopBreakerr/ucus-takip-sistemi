@@ -17,7 +17,6 @@ namespace UcusTakip.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 public class AdminAlertsController(AlertCheckService checker, PriceOverrideStore overrides) : ControllerBase
 {
-    private const int MaxFlightNumberLength = 10;
     private const string FlightNumberError = "'flightNumber' zorunludur (en fazla 10 karakter, örn. TK 1865).";
 
     /// <summary>Alarm kontrolünü şimdi çalıştırır.</summary>
@@ -26,20 +25,20 @@ public class AdminAlertsController(AlertCheckService checker, PriceOverrideStore
     public async Task<IActionResult> Check(CancellationToken cancellation) =>
         Ok(await checker.RunAsync(cancellation));
 
-    /// <summary>Bir sefer için geçici sahte fiyat (USD) tanımlar. API yeniden başlayınca silinir.</summary>
+    /// <summary>Bir sefer için geçici sahte fiyat (USD) tanımlar. Kaldırılana kadar geçerlidir.</summary>
     [HttpPost("price-override")]
     [ProducesResponseType<PriceOverrideRequest>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
-    public IActionResult SetOverride([FromBody] PriceOverrideRequest request)
+    public async Task<IActionResult> SetOverride([FromBody] PriceOverrideRequest request, CancellationToken cancellation)
     {
-        if (!IsValidFlightNumber(request.FlightNumber))
+        if (!PriceOverrideStore.IsValidFlightNumber(request.FlightNumber))
             return BadRequest(new ErrorResponse(FlightNumberError));
         if (request.Date is not { } date)
             return BadRequest(new ErrorResponse("'date' zorunludur (yyyy-MM-dd)."));
-        if (request.Price is not > 0)
-            return BadRequest(new ErrorResponse("'price' sıfırdan büyük olmalıdır."));
+        if (request.Price is not { } price || !PriceOverrideStore.IsValidPrice(price))
+            return BadRequest(new ErrorResponse("'price' sıfırdan büyük, geçerli bir tutar olmalıdır."));
 
-        overrides.Set(request.FlightNumber!, date, request.Price.Value);
+        await overrides.SetAsync(request.FlightNumber!, date, price, cancellation);
         return Ok(request);
     }
 
@@ -50,18 +49,16 @@ public class AdminAlertsController(AlertCheckService checker, PriceOverrideStore
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
-    public IActionResult RemoveOverride([FromQuery] string? flightNumber, [FromQuery] string? date)
+    public async Task<IActionResult> RemoveOverride(
+        [FromQuery] string? flightNumber, [FromQuery] string? date, CancellationToken cancellation)
     {
-        if (!IsValidFlightNumber(flightNumber))
+        if (!PriceOverrideStore.IsValidFlightNumber(flightNumber))
             return BadRequest(new ErrorResponse(FlightNumberError));
         if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
             return BadRequest(new ErrorResponse("'date' yyyy-MM-dd biçiminde olmalıdır."));
 
-        return overrides.Remove(flightNumber!, day)
+        return await overrides.RemoveAsync(flightNumber!, day, cancellation)
             ? NoContent()
             : NotFound(new ErrorResponse("Bu sefer ve tarih için sahte fiyat yok."));
     }
-
-    private static bool IsValidFlightNumber(string? value) =>
-        !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= MaxFlightNumberLength;
 }

@@ -36,7 +36,7 @@ public class AlertPriceSource(
     /// <summary>Fiyat bulunamıyorsa (önbellek modunda kayıt yoksa) null; o alarm atlanır.</summary>
     public async Task<AlertPrice?> GetAsync(Flight flight, CancellationToken cancellation)
     {
-        if (overrides.TryGet(flight.FlightNumber, flight.FlightDate, out var forced))
+        if (await overrides.FindAsync(flight.FlightNumber, flight.FlightDate, cancellation) is { } forced)
             return new AlertPrice(forced, "override", IsSimulated: true);
 
         if (!options.CacheOnly)
