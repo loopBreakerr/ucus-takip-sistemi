@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using UcusTakip.Api.Models;
 using UcusTakip.Api.Services;
 using UcusTakip.Data;
 using UcusTakip.Data.Entities;
@@ -45,7 +46,18 @@ public class AuthController(
         return StatusCode(StatusCodes.Status201Created, new { email = user.Email });
     }
 
+    /// <summary>E-posta ve parolayla giriş; başarılıysa JWT döner.</summary>
+    /// <remarks>
+    /// Hesap kilitleme web girişiyle ortaktır: aynı Identity ayarları (IdentitySetup) ve aynı kullanıcı kaydı.
+    /// Varsayılan kural 5 yanlış denemede 5 dakika kilittir; doğru giriş sayacı sıfırlar.
+    /// </remarks>
+    /// <response code="200">Giriş başarılı.</response>
+    /// <response code="401">E-posta veya parola hatalı.</response>
+    /// <response code="423">Hesap çok fazla hatalı deneme yüzünden geçici olarak kilitli.</response>
     [HttpPost("login")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status423Locked)]
     public async Task<IActionResult> Login([FromBody] AuthRequest request)
     {
         const string invalid = "E-posta veya parola hatalı.";
@@ -54,14 +66,32 @@ public class AuthController(
             return Unauthorized(new { error = invalid });
 
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
-        if (user is null || !await userManager.CheckPasswordAsync(user, request.Password))
+        if (user is null)
             return Unauthorized(new { error = invalid });
+
+        // Kilitliyken parola hiç denenmez: doğru parola da reddedilir.
+        if (await userManager.IsLockedOutAsync(user))
+            return AccountLocked();
+
+        if (!await userManager.CheckPasswordAsync(user, request.Password))
+        {
+            await userManager.AccessFailedAsync(user);
+            // Web'deki gibi: sınırı dolduran deneme de kilit cevabı alır.
+            return await userManager.IsLockedOutAsync(user)
+                ? AccountLocked()
+                : Unauthorized(new { error = invalid });
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
 
         var roles = await userManager.GetRolesAsync(user);
         var (token, expiresAt) = tokenService.CreateToken(user, roles);
 
         return Ok(new { token, email = user.Email, roles, expiresAt });
     }
+
+    private ObjectResult AccountLocked() => StatusCode(StatusCodes.Status423Locked, new ErrorResponse(
+        "Çok fazla hatalı deneme. Hesap geçici olarak kilitlendi, lütfen daha sonra tekrar deneyin."));
 
     [HttpGet("me")]
     [Authorize]
