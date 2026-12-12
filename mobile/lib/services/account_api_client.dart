@@ -116,10 +116,16 @@ class AccountApiClient {
     }
 
     final message = switch (response.statusCode) {
-      400 => _validationError(response),
+      400 => _errorFromBody(
+        response,
+        'E-posta adresini ve parolayı kontrol et.',
+      ),
       401 when endpoint == 'login' => 'E-posta veya parola hatalı.',
       401 => 'Oturum sona erdi. Yeniden giriş yap.',
       403 => 'Bu ekran yalnızca yöneticilere açık.',
+      423 when endpoint == 'login' =>
+        '${_errorFromBody(response, 'Çok fazla hatalı deneme. Hesabın geçici olarak kilitlendi.')} '
+            'Kilit 5 dakika sürer.',
       429 => 'Çok fazla deneme yapıldı. Bir dakika sonra yeniden dene.',
       503 => 'Hesap servisi yapılandırılmamış.',
       _ => 'İşlem tamamlanamadı. Yeniden dene.',
@@ -127,16 +133,17 @@ class AccountApiClient {
     throw AccountApiException(message, response.statusCode);
   }
 
-  String _validationError(http.Response response) {
+  String _errorFromBody(http.Response response, String fallback) {
     try {
       final body = jsonDecode(utf8.decode(response.bodyBytes));
-      if (body is Map<String, dynamic> && body['error'] is String) {
-        return body['error'] as String;
+      if (body case {'error': final String message}
+          when message.trim().isNotEmpty) {
+        return message;
       }
     } on FormatException {
       // Some server errors do not include a JSON body.
     }
-    return 'E-posta adresini ve parolayı kontrol et.';
+    return fallback;
   }
 
   void close() => _http.close();
