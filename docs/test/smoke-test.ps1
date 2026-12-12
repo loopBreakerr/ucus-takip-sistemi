@@ -1,0 +1,497 @@
+﻿<#
+.SYNOPSIS
+    Yetkilendirme ve temel akışlar için duman testi (API + web).
+
+.DESCRIPTION
+    Çalışan API ve web uygulamasına istek atar, her kontrol için PASS/FAIL yazar ve
+    sonucu docs/test/sonuc.md dosyasına tablo olarak kaydeder.
+
+    - Dış servislere (ADSB.lol, SerpApi) istek attırmaz: uçak uçlarında yalnızca doğrulama
+      hataları denenir, uçuş araması hiç çağrılmaz.
+    - Geliştirme sertifikası denetimi yalnızca bu betiğin istemcilerinde ve yalnızca localhost için atlanır.
+    - Yönetici e-postası ve şifresi api projesinin user-secrets'ından okunur; ekrana ve rapora yazılmaz.
+    - Test hesapları silinmez (silme ucu yok); eklenen uçuş kayıtları betik tarafından silinir.
+
+    Windows PowerShell 5.1 gerekir.
+
+.EXAMPLE
+    dotnet run --project api --launch-profile https
+    dotnet run --project web --launch-profile https
+    powershell -ExecutionPolicy Bypass -File docs\test\smoke-test.ps1
+#>
+[CmdletBinding()]
+param(
+    [string]$ApiUrl = 'http://localhost:5199',
+    [string]$WebUrl = 'https://localhost:7107'
+)
+
+$ErrorActionPreference = 'Stop'
+
+if ($PSVersionTable.PSEdition -ne 'Desktop') {
+    Write-Host 'Bu betik Windows PowerShell 5.1 ile çalıştırılmalıdır (powershell.exe).'
+    exit 2
+}
+
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$reportPath = Join-Path $PSScriptRoot 'sonuc.md'
+
+Add-Type -AssemblyName System.Net.Http
+if (-not ('SmokeCert' -as [type])) {
+    Add-Type -ReferencedAssemblies 'System.Net.Http' -TypeDefinition @'
+using System;
+using System.Net.Http;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
+
+public static class SmokeCert
+{
+    // Geçersiz sertifika yalnızca localhost için kabul edilir.
+    public static Func<HttpRequestMessage, X509Certificate2, X509Chain, SslPolicyErrors, bool> LoopbackOnly =
+        (request, certificate, chain, errors) => errors == SslPolicyErrors.None || request.RequestUri.IsLoopback;
+}
+'@
+}
+
+# ---- HTTP yardımcıları --------------------------------------------------------
+
+# Her istemcinin kendi çerez kutusu vardır (ziyaretçi, kullanıcı, yönetici ayrı oturum).
+# Yönlendirmeler izlenmez: 302 durum kodunun kendisi kontrol edilir.
+function New-SmokeClient {
+    $handler = New-Object System.Net.Http.HttpClientHandler
+    $handler.AllowAutoRedirect = $false
+    $handler.CookieContainer = New-Object System.Net.CookieContainer
+    $handler.ServerCertificateCustomValidationCallback = [SmokeCert]::LoopbackOnly
+    $client = New-Object System.Net.Http.HttpClient($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds(30)
+    return $client
+}
+
+function Send-SmokeRequest {
+    param($Client, [string]$Method, [string]$Url, [string]$Json, [hashtable]$Form, [string]$Token)
+
+    $request = New-Object System.Net.Http.HttpRequestMessage((New-Object System.Net.Http.HttpMethod($Method)), $Url)
+    if ($Token) {
+        $request.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue('Bearer', $Token)
+    }
+    if ($Json) {
+        $request.Content = New-Object System.Net.Http.StringContent($Json, [System.Text.Encoding]::UTF8, 'application/json')
+    }
+    if ($Form) {
+        $pairs = ($Form.GetEnumerator() | ForEach-Object {
+                [Uri]::EscapeDataString($_.Key) + '=' + [Uri]::EscapeDataString([string]$_.Value)
+            }) -join '&'
+        $request.Content = New-Object System.Net.Http.StringContent($pairs, [System.Text.Encoding]::UTF8, 'application/x-www-form-urlencoded')
+    }
+
+    try {
+        $response = $Client.SendAsync($request).GetAwaiter().GetResult()
+        $location = ''
+        if ($response.Headers.Location) { $location = $response.Headers.Location.ToString() }
+        return [pscustomobject]@{
+            Status   = [int]$response.StatusCode
+            Body     = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            Location = $location
+        }
+    }
+    catch {
+        # Bağlantı kurulamadı: durum kodu 0.
+        return [pscustomobject]@{ Status = 0; Body = $_.Exception.GetBaseException().Message; Location = '' }
+    }
+}
+
+# ---- Sonuç kaydı --------------------------------------------------------------
+
+$script:results = New-Object System.Collections.Generic.List[object]
+
+function Add-Check {
+    param([string]$Section, [string]$Name, [string]$Expected, [string]$Actual, [string]$Outcome)
+
+    $script:results.Add([pscustomobject]@{
+            No = $script:results.Count + 1; Section = $Section; Name = $Name
+            Expected = $Expected; Actual = $Actual; Outcome = $Outcome
+        })
+    $color = @{ PASS = 'Green'; FAIL = 'Red'; SKIP = 'Yellow' }[$Outcome]
+    Write-Host ('[{0}] {1,-3} {2} | beklenen: {3} | gelen: {4}' -f $Outcome, $Section, $Name, $Expected, $Actual) -ForegroundColor $color
+}
+
+# Durum kodunu (ve istenirse ek bir koşulu) denetler.
+function Test-Check {
+    param([string]$Section, [string]$Name, $Response, [int]$Expected, [bool]$Also = $true, [string]$AlsoText = '')
+
+    $expectedText = "$Expected"
+    if ($AlsoText) { $expectedText = "$Expected, $AlsoText" }
+    $actualText = "$($Response.Status)"
+    if ($Response.Status -eq 0) { $actualText = "bağlantı yok: $($Response.Body)" }
+    elseif ($AlsoText -and -not $Also) { $actualText = "$($Response.Status), koşul sağlanmadı" }
+
+    $outcome = 'FAIL'
+    if ($Response.Status -eq $Expected -and $Also) { $outcome = 'PASS' }
+    Add-Check $Section $Name $expectedText $actualText $outcome
+}
+
+# Yönlendirme: 302 ve hedef yol beklenen sayfa olmalı (sorgu kısmı rapora yazılmaz).
+function Test-Redirect {
+    param([string]$Section, [string]$Name, $Response, [string]$TargetPath)
+
+    $path = ''
+    if ($Response.Location) {
+        $path = (New-Object System.Uri((New-Object System.Uri($WebUrl)), $Response.Location)).AbsolutePath
+    }
+    $actual = "$($Response.Status)"
+    if ($path) { $actual = "$($Response.Status) → $path" }
+    $outcome = 'FAIL'
+    if ($Response.Status -eq 302 -and $path -eq $TargetPath) { $outcome = 'PASS' }
+    Add-Check $Section $Name "302 → $TargetPath" $actual $outcome
+}
+
+# JSON dizisini öğe öğe döndürür (PowerShell 5.1'de dizi tek nesne olarak gelebiliyor).
+function Get-JsonItems {
+    param([string]$Json)
+    try { $parsed = $Json | ConvertFrom-Json } catch { return }
+    @($parsed) | Where-Object { $null -ne $_ }
+}
+
+function Get-JsonValue {
+    param([string]$Json, [string]$Property)
+    try { return ($Json | ConvertFrom-Json).$Property } catch { return $null }
+}
+
+# Listede verilen sefer numarası var mı? Liste 200 dönmüyorsa $null.
+function Test-InList {
+    param($ListResponse, [string]$FlightNumber)
+    if ($ListResponse.Status -ne 200) { return $null }
+    return [bool](@(Get-JsonItems $ListResponse.Body) | Where-Object { $_.flightNumber -eq $FlightNumber })
+}
+
+# ---- Hazırlık -----------------------------------------------------------------
+
+$api = New-SmokeClient
+$visitor = New-SmokeClient
+$startedAt = Get-Date
+$stamp = $startedAt.ToString('yyyyMMdd-HHmmss')
+
+# API, HTTP isteğini HTTPS'e yönlendiriyorsa (https profili) doğrudan HTTPS adresi kullanılır;
+# yönlendirme izlenseydi Authorization başlığı kaybolurdu.
+$apiNote = ''
+$probe = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/me"
+if (@(301, 302, 307, 308) -contains $probe.Status -and $probe.Location -like 'https://*') {
+    $target = (New-Object System.Uri($probe.Location)).GetLeftPart([System.UriPartial]::Authority)
+    $apiNote = "$ApiUrl isteği $target adresine yönlendirildi ($($probe.Status)); testler bu adreste yapıldı."
+    Write-Host $apiNote -ForegroundColor Yellow
+    $ApiUrl = $target
+    $probe = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/me"
+}
+if ($probe.Status -eq 0) {
+    Write-Host "API'ye ulaşılamadı ($ApiUrl): $($probe.Body)" -ForegroundColor Red
+    exit 2
+}
+if ($probe.Status -eq 503) {
+    Write-Host 'API kimlik doğrulaması yapılandırılmamış (Jwt:Key).' -ForegroundColor Red
+    exit 2
+}
+$webProbe = Send-SmokeRequest $visitor 'GET' "$WebUrl/"
+if ($webProbe.Status -eq 0) {
+    Write-Host "Web'e ulaşılamadı ($WebUrl): $($webProbe.Body)" -ForegroundColor Red
+    exit 2
+}
+
+# Test şifresi her çalıştırmada rastgele üretilir ve hiçbir yere yazılmaz.
+$password = 'Smk' + [Guid]::NewGuid().ToString('N').Substring(0, 12) + '7'
+$emailA = "smoke-$stamp-a@example.com"
+$emailB = "smoke-$stamp-b@example.com"
+$createdEmails = New-Object System.Collections.Generic.List[string]
+$tokens = @{}
+
+function New-AuthBody {
+    param([string]$Email, [string]$Secret)
+    return (@{ email = $Email; password = $Secret } | ConvertTo-Json -Compress)
+}
+
+# Sabit sefer numarası ve tarih: ortak Flights tablosunda her çalıştırmada yeni satır birikmez.
+function New-FlightBody {
+    param([string]$FlightNumber)
+    return (@{
+            flightNumber = $FlightNumber; airline = 'Duman Testi Havayolu'; from = 'IST'; to = 'ESB'
+            departureTime = '2027-06-15T09:00:00'; arrivalTime = '2027-06-15T10:05:00'
+            price = 1000; currency = 'TRY'
+        } | ConvertTo-Json -Compress)
+}
+
+$flightA = 'ZZ 9901'
+$flightB = 'ZZ 9902'
+
+try {
+    # ---- API: token yok -------------------------------------------------------
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights"
+    Test-Check 'API' 'Token yok: GET /api/userflights' $r 401
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json (New-FlightBody $flightA)
+    Test-Check 'API' 'Token yok: POST /api/userflights' $r 401
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/userflights/1"
+    Test-Check 'API' 'Token yok: DELETE /api/userflights/{id}' $r 401
+
+    # ---- API: kayıt ve giriş --------------------------------------------------
+    foreach ($email in @($emailA, $emailB)) {
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/register" -Json (New-AuthBody $email $password)
+        if ($r.Status -eq 201) { $createdEmails.Add($email) }
+        $label = 'A'
+        if ($email -eq $emailB) { $label = 'B' }
+        Test-Check 'API' "Kayıt (kullanıcı $label)" $r 201
+    }
+
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/register" -Json (New-AuthBody $emailA $password)
+    Test-Check 'API' 'Aynı e-postayla tekrar kayıt' $r 400
+
+    foreach ($weak in @(
+            @{ Name = 'Kısa şifreyle kayıt'; Email = "smoke-$stamp-kisa@example.com"; Secret = 'a1b2' },
+            @{ Name = 'Rakamsız şifreyle kayıt'; Email = "smoke-$stamp-rakamsiz@example.com"; Secret = 'abcdefghij' })) {
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/register" -Json (New-AuthBody $weak.Email $weak.Secret)
+        if ($r.Status -eq 201) { $createdEmails.Add($weak.Email) }
+        Test-Check 'API' $weak.Name $r 400
+    }
+
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/login" -Json (New-AuthBody $emailA 'yanlis-sifre-1')
+    Test-Check 'API' 'Yanlış şifreyle giriş' $r 401
+
+    foreach ($email in @($emailA, $emailB)) {
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/login" -Json (New-AuthBody $email $password)
+        $label = 'A'
+        if ($email -eq $emailB) { $label = 'B' }
+        $tokens[$label] = Get-JsonValue $r.Body 'token'
+        Test-Check 'API' "Doğru girişte token (kullanıcı $label)" $r 200 ([bool]$tokens[$label]) 'token dolu'
+    }
+    if (-not $tokens['A'] -or -not $tokens['B']) {
+        throw 'Test kullanıcıları için token alınamadı; devam edilemiyor.'
+    }
+    $tokenA = $tokens['A']
+    $tokenB = $tokens['B']
+
+    # ---- API: /api/auth/me ----------------------------------------------------
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/me" -Token $tokenA
+    Test-Check 'API' 'GET /api/auth/me (token ile)' $r 200 ((Get-JsonValue $r.Body 'email') -eq $emailA) 'kendi e-postası'
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/me"
+    Test-Check 'API' "GET /api/auth/me (token'sız)" $r 401
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/me" -Token ($tokenA.Substring(0, $tokenA.Length - 6) + 'AAAAAA')
+    Test-Check 'API' 'GET /api/auth/me (imzası bozuk token)' $r 401
+
+    # ---- API: userflights -----------------------------------------------------
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json (New-FlightBody $flightA) -Token $tokenA
+    $idA = Get-JsonValue $r.Body 'id'
+    Test-Check 'API' 'A sefer ekler' $r 201 ([bool]$idA) 'id döner'
+
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json (New-FlightBody $flightA) -Token $tokenA
+    Test-Check 'API' 'A aynı seferi tekrar ekler' $r 409
+
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json '{"flightNumber":"ZZ 9903"}' -Token $tokenA
+    Test-Check 'API' 'Geçersiz gövde (eksik alanlar)' $r 400
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json '{bozuk json' -Token $tokenA
+    Test-Check 'API' 'Geçersiz gövde (bozuk JSON)' $r 400
+
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights" -Token $tokenA
+    Test-Check 'API' 'A listeler' $r 200 ((Test-InList $r $flightA) -eq $true) 'eklenen sefer listede'
+
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights" -Token $tokenB
+    Test-Check 'API' "B'nin listesi A'nın seferini göstermez" $r 200 ((Test-InList $r $flightA) -eq $false) "A'nın seferi yok"
+
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/userflights/$idA" -Token $tokenB
+    Test-Check 'API' "B, A'nın kaydını silmeyi dener" $r 404
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights" -Token $tokenA
+    Test-Check 'API' "B'nin denemesinden sonra A'nın kaydı durur" $r 200 ((Test-InList $r $flightA) -eq $true) 'sefer listede'
+
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json (New-FlightBody $flightB) -Token $tokenB
+    Test-Check 'API' 'B kendi seferini ekler' $r 201
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights" -Token $tokenA
+    Test-Check 'API' "A'nın listesi B'nin seferini göstermez" $r 200 ((Test-InList $r $flightB) -eq $false) "B'nin seferi yok"
+
+    # Ortak Flights satırı: B aynı seferi ekleyip silince A'nın kaydı etkilenmemeli.
+    $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/userflights" -Json (New-FlightBody $flightA) -Token $tokenB
+    $sharedId = Get-JsonValue $r.Body 'id'
+    Test-Check 'API' "B, A ile aynı seferi ekleyebilir" $r 201
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/userflights/$sharedId" -Token $tokenB
+    Test-Check 'API' 'B ortak seferi kendi listesinden siler' $r 204
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights" -Token $tokenA
+    Test-Check 'API' "B silince A'nın aynı seferi durur" $r 200 ((Test-InList $r $flightA) -eq $true) 'sefer listede'
+
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/userflights/$idA" -Token $tokenA
+    Test-Check 'API' 'Sahibi kendi kaydını siler' $r 204
+    $r = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/userflights/$idA" -Token $tokenA
+    Test-Check 'API' 'Silinmiş kaydı tekrar silme' $r 404
+
+    # ---- API: yönetici ucu ----------------------------------------------------
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/users" -Token $tokenA
+    Test-Check 'API' 'Normal kullanıcı: GET /api/auth/users' $r 403
+    $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/users"
+    Test-Check 'API' 'Token yok: GET /api/auth/users' $r 401
+
+    # Yönetici bilgisi yalnızca user-secrets'tan.
+    $admin = @{}
+    foreach ($line in (& dotnet user-secrets list --project (Join-Path $repoRoot 'api'))) {
+        $parts = $line -split ' = ', 2
+        if ($parts.Count -eq 2 -and $parts[0] -like 'Admin:*') { $admin[$parts[0]] = $parts[1] }
+    }
+    $adminReady = $false
+    if ($admin['Admin:Email'] -and $admin['Admin:Password']) {
+        $r = Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/login" -Json (New-AuthBody $admin['Admin:Email'] $admin['Admin:Password'])
+        $adminToken = Get-JsonValue $r.Body 'token'
+        $adminReady = [bool]$adminToken
+        Test-Check 'API' 'Yönetici girişi' $r 200 $adminReady 'token dolu'
+        if ($adminReady) {
+            $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/auth/users" -Token $adminToken
+            Test-Check 'API' 'Yönetici: GET /api/auth/users' $r 200
+        }
+    }
+    else {
+        Add-Check 'API' 'Yönetici: GET /api/auth/users' '200' 'Admin:Email / Admin:Password tanımlı değil' 'SKIP'
+    }
+
+    # ---- API: uçak uçları (yalnızca doğrulama; dış servise istek gitmez) -------
+    foreach ($case in @(
+            @{ Name = 'lat aralık dışı'; Path = 'nearby?lat=91&lon=29&dist=50' },
+            @{ Name = 'lon aralık dışı'; Path = 'nearby?lat=41&lon=181&dist=50' },
+            @{ Name = 'lat sayı değil'; Path = 'nearby?lat=abc&lon=29&dist=50' },
+            @{ Name = 'lat eksik'; Path = 'nearby?lon=29&dist=50' },
+            @{ Name = 'dist 0'; Path = 'nearby?lat=41&lon=29&dist=0' },
+            @{ Name = 'dist 251'; Path = 'nearby?lat=41&lon=29&dist=251' },
+            @{ Name = 'çağrı kodu tek karakter'; Path = 'callsign/A' },
+            @{ Name = 'çağrı kodu 9 karakter'; Path = 'callsign/ABCDEFGHI' },
+            @{ Name = 'çağrı kodunda tire'; Path = 'callsign/TH-Y1' },
+            @{ Name = 'sefer numarası yok'; Path = 'by-flight' },
+            @{ Name = 'sefer numarası rakamsız'; Path = 'by-flight?flightNumber=TK' },
+            @{ Name = 'desteklenmeyen havayolu'; Path = 'by-flight?flightNumber=ZZ100' })) {
+        $r = Send-SmokeRequest $api 'GET' "$ApiUrl/api/aircraft/$($case.Path)"
+        Test-Check 'API' "aircraft: $($case.Name)" $r 400
+    }
+
+    # ---- Web: ziyaretçi -------------------------------------------------------
+    foreach ($page in @('/', '/Flights', '/Map', '/Account/Login')) {
+        $r = Send-SmokeRequest $visitor 'GET' "$WebUrl$page"
+        Test-Check 'Web' "Ziyaretçi: GET $page" $r 200
+    }
+    foreach ($page in @('/MyFlights', '/Admin/Users')) {
+        $r = Send-SmokeRequest $visitor 'GET' "$WebUrl$page"
+        Test-Redirect 'Web' "Ziyaretçi: GET $page" $r '/Account/Login'
+    }
+
+    # ---- Web: giriş -----------------------------------------------------------
+    # Giriş formu: anti-forgery token sayfadan alınır. Başarılı giriş 302 ile ana sayfaya döner.
+    function Connect-Web {
+        param([string]$Label, $Client, [string]$Email, [string]$Secret)
+
+        $loginPage = Send-SmokeRequest $Client 'GET' "$WebUrl/Account/Login"
+        $match = [regex]::Match($loginPage.Body, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"')
+        if (-not $match.Success) {
+            Add-Check 'Web' "${Label}: anti-forgery token sayfada" 'token var' "bulunamadı ($($loginPage.Status))" 'FAIL'
+            return $false
+        }
+        $response = Send-SmokeRequest $Client 'POST' "$WebUrl/Account/Login" -Form @{
+            Email = $Email; Password = $Secret; RememberMe = 'false'
+            '__RequestVerificationToken' = $match.Groups[1].Value
+        }
+        Test-Redirect 'Web' "${Label}: giriş formu" $response '/'
+        return ($response.Status -eq 302)
+    }
+
+    $userWeb = New-SmokeClient
+    if (Connect-Web 'Normal kullanıcı' $userWeb $emailA $password) {
+        $r = Send-SmokeRequest $userWeb 'GET' "$WebUrl/MyFlights"
+        Test-Check 'Web' 'Normal kullanıcı: GET /MyFlights' $r 200
+
+        $r = Send-SmokeRequest $userWeb 'GET' "$WebUrl/Admin/Users"
+        if ($r.Status -eq 403) {
+            Add-Check 'Web' 'Normal kullanıcı: GET /Admin/Users' '403 ya da AccessDenied' '403' 'PASS'
+        }
+        else {
+            Test-Redirect 'Web' 'Normal kullanıcı: GET /Admin/Users' $r '/Account/AccessDenied'
+        }
+    }
+
+    # Yönetici şifresi API'de doğrulanmadıysa web'de denenmez (hatalı denemeler hesabı kilitler).
+    if ($adminReady) {
+        $adminWeb = New-SmokeClient
+        if (Connect-Web 'Yönetici' $adminWeb $admin['Admin:Email'] $admin['Admin:Password']) {
+            $r = Send-SmokeRequest $adminWeb 'GET' "$WebUrl/Admin/Users"
+            Test-Check 'Web' 'Yönetici: GET /Admin/Users' $r 200 ($r.Body.Contains($emailA)) 'test kullanıcısı listede'
+        }
+    }
+    else {
+        Add-Check 'Web' 'Yönetici: GET /Admin/Users' '200' 'yönetici girişi yapılamadı' 'SKIP'
+    }
+}
+catch {
+    Add-Check '-' 'Betik yarıda kaldı' 'tamamlanmalı' $_.Exception.Message 'FAIL'
+}
+finally {
+    # ---- Temizlik: test kullanıcılarının uçuş kayıtları -----------------------
+    foreach ($label in @($tokens.Keys | Sort-Object)) {
+        if (-not $tokens[$label]) { continue }
+        $list = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights" -Token $tokens[$label]
+        foreach ($item in @(Get-JsonItems $list.Body)) {
+            if ($item.id) {
+                $null = Send-SmokeRequest $api 'DELETE' "$ApiUrl/api/userflights/$($item.id)" -Token $tokens[$label]
+            }
+        }
+        $list = Send-SmokeRequest $api 'GET' "$ApiUrl/api/userflights" -Token $tokens[$label]
+        $left = @(Get-JsonItems $list.Body).Count
+        Test-Check 'API' "Temizlik: kullanıcı $label listesi boş" $list 200 ($left -eq 0) 'kayıt kalmadı'
+    }
+}
+
+# ---- Özet ve rapor ------------------------------------------------------------
+
+$passed = @($script:results | Where-Object { $_.Outcome -eq 'PASS' }).Count
+$failed = @($script:results | Where-Object { $_.Outcome -eq 'FAIL' }).Count
+$skipped = @($script:results | Where-Object { $_.Outcome -eq 'SKIP' }).Count
+$summary = "Toplam $($script:results.Count) kontrol: $passed PASS, $failed FAIL, $skipped SKIP."
+
+Write-Host ''
+Write-Host $summary
+Write-Host 'Oluşturulan test hesapları (elle silinecek):'
+$createdEmails | ForEach-Object { Write-Host "  $_" }
+
+$commit = ''
+try { $commit = (& git -C $repoRoot rev-parse --short HEAD) } catch { $commit = 'bilinmiyor' }
+
+function Format-Cell {
+    param([string]$Text)
+    return ($Text -replace '\|', '\|' -replace '\r?\n', ' ')
+}
+
+$lines = New-Object System.Collections.Generic.List[string]
+$lines.Add('# Duman testi sonucu')
+$lines.Add('')
+$lines.Add('Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.')
+$lines.Add('')
+$lines.Add("- Tarih: $($startedAt.ToString('dd.MM.yyyy HH:mm'))")
+$lines.Add("- Test edilen sürüm (commit): $commit")
+$lines.Add("- API: $ApiUrl")
+$lines.Add("- Web: $WebUrl")
+if ($apiNote) { $lines.Add("- Not: $apiNote") }
+$lines.Add("- **$summary**")
+$lines.Add('')
+$lines.Add('| No | Bölüm | Kontrol | Beklenen | Gelen | Sonuç |')
+$lines.Add('|---:|---|---|---|---|---|')
+foreach ($row in $script:results) {
+    $lines.Add(('| {0} | {1} | {2} | {3} | {4} | {5} |' -f $row.No, $row.Section,
+            (Format-Cell $row.Name), (Format-Cell $row.Expected), (Format-Cell $row.Actual), $row.Outcome))
+}
+$lines.Add('')
+$lines.Add('## Test verisi temizliği')
+$lines.Add('')
+$lines.Add('Uçuş listesi kayıtlarını betik siler. Kullanıcı silen bir uç nokta olmadığından şu hesaplar veritabanında kalır:')
+$lines.Add('')
+foreach ($email in $createdEmails) { $lines.Add("- $email") }
+$lines.Add('')
+$lines.Add('pgAdmin''de önce kontrol edip sonra silmek için (rol bağlantıları kendiliğinden silinir):')
+$lines.Add('')
+$lines.Add('```sql')
+$lines.Add('SELECT "Email" FROM "AspNetUsers" WHERE "Email" LIKE ''smoke-%@example.com'';')
+$lines.Add('DELETE FROM "AspNetUsers" WHERE "Email" LIKE ''smoke-%@example.com'';')
+$lines.Add('-- Testin ortak Flights tablosunda bıraktığı iki sefer:')
+$lines.Add('DELETE FROM "Flights" WHERE "FlightNumber" IN (''ZZ 9901'', ''ZZ 9902'');')
+$lines.Add('```')
+
+[System.IO.File]::WriteAllText($reportPath, ($lines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+Write-Host "Rapor: $reportPath"
+
+if ($failed -gt 0) { exit 1 }
+exit 0
