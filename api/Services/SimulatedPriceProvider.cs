@@ -3,7 +3,8 @@ using UcusTakip.Api.Models;
 namespace UcusTakip.Api.Services;
 
 // Gerçek bir API çağrısı yapmaz; aynı (from, to, date) ve aynı gün için hep aynı sahte veriyi üretir.
-public class SimulatedPriceProvider : IFlightPriceProvider
+// Yöneticinin geçici sahte fiyatları (PriceOverrideStore) arama sonuçlarına da yansır.
+public class SimulatedPriceProvider(PriceOverrideStore overrides) : IFlightPriceProvider
 {
     private const int MinDuration = 90;
     private const int MaxDuration = 600;
@@ -39,15 +40,11 @@ public class SimulatedPriceProvider : IFlightPriceProvider
     public Task<IReadOnlyList<FlightOffer>> SearchAsync(string from, string to, DateOnly date)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var routeKey = string.CompareOrdinal(from, to) <= 0 ? $"{from}-{to}" : $"{to}-{from}";
 
-        var (basePrice, baseDuration) = GetRouteBase(routeKey);
+        var (basePrice, baseDuration) = GetRouteBase(RouteKey(from, to));
         var rng = new Random(StableHash($"{from}|{to}|{date:yyyy-MM-dd}|{today.DayNumber}"));
 
-        var daysLeft = date.DayNumber - today.DayNumber;
-        var urgency = daysLeft < EarlyBookingDays
-            ? 1.0 + (EarlyBookingDays - Math.Max(daysLeft, 0)) * 0.015
-            : 1.0;
+        var urgency = Urgency(date, today);
 
         var count = rng.Next(4, 7);
         var slot = 960 / count; // 06:00 - 22:00 arası eşit dilimler
@@ -62,8 +59,7 @@ public class SimulatedPriceProvider : IFlightPriceProvider
             var duration = Math.Clamp(baseDuration + rng.Next(-10, 11), MinDuration, MaxDuration);
             var arrival = departure.AddMinutes(duration);
 
-            var fluctuation = 1.0 + (rng.NextDouble() * 0.30 - 0.15);
-            var price = Math.Round(basePrice * (decimal)(fluctuation * urgency), 0);
+            var price = Fluctuate(basePrice, urgency, rng);
 
             var airline = Airlines[rng.Next(Airlines.Length)];
             string flightNumber;
@@ -72,12 +68,50 @@ public class SimulatedPriceProvider : IFlightPriceProvider
                 flightNumber = $"{airline.Code} {rng.Next(1000, 10000)}";
             } while (!usedNumbers.Add(flightNumber));
 
+            if (overrides.TryGet(flightNumber, date, out var forced))
+                price = forced;
+
             offers.Add(new FlightOffer(
                 flightNumber, airline.Name, departure, arrival,
                 duration, price, "USD", IsSimulated: true));
         }
 
         return Task.FromResult<IReadOnlyList<FlightOffer>>(offers);
+    }
+
+    /// <summary>
+    /// Belirli bir seferin güncel simüle fiyatı. Bugünkü arama sonucunda varsa o fiyat; yoksa (simüle sefer
+    /// numaraları her gün değişir) rota tabanından, sefere özgü ve gün boyunca sabit bir fiyat.
+    /// </summary>
+    public async Task<decimal> PriceForAsync(string from, string to, DateOnly date, string flightNumber)
+    {
+        var offers = await SearchAsync(from, to, date);
+        var listed = offers.FirstOrDefault(o => o.FlightNumber == flightNumber);
+        if (listed is not null)
+            return listed.Price;
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var (basePrice, _) = GetRouteBase(RouteKey(from, to));
+        var rng = new Random(StableHash($"{from}|{to}|{date:yyyy-MM-dd}|{flightNumber}|{today.DayNumber}"));
+        return Fluctuate(basePrice, Urgency(date, today), rng);
+    }
+
+    private static string RouteKey(string from, string to) =>
+        string.CompareOrdinal(from, to) <= 0 ? $"{from}-{to}" : $"{to}-{from}";
+
+    // Kalkışa 30 günden az kaldıysa fiyat gün başına %1,5 artar.
+    private static double Urgency(DateOnly date, DateOnly today)
+    {
+        var daysLeft = date.DayNumber - today.DayNumber;
+        return daysLeft < EarlyBookingDays
+            ? 1.0 + (EarlyBookingDays - Math.Max(daysLeft, 0)) * 0.015
+            : 1.0;
+    }
+
+    private static decimal Fluctuate(decimal basePrice, double urgency, Random rng)
+    {
+        var fluctuation = 1.0 + (rng.NextDouble() * 0.30 - 0.15);
+        return Math.Round(basePrice * (decimal)(fluctuation * urgency), 0);
     }
 
     // Bilinen rotalar sabit tablodan gelir; diğerleri yalnızca rota koduna bağlı sabit bir değer alır.
