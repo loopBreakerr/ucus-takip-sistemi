@@ -11,6 +11,8 @@
     - Geliştirme sertifikası denetimi yalnızca bu betiğin istemcilerinde ve yalnızca localhost için atlanır.
     - Yönetici e-postası ve şifresi api projesinin user-secrets'ından okunur; ekrana ve rapora yazılmaz.
     - Test hesapları silinmez (silme ucu yok); eklenen uçuş kayıtları betik tarafından silinir.
+    - Hesap kilitleme yalnızca bu betiğin açtığı test hesaplarında denenir; yönetici hesabı kilitlenmez.
+      Kilidi açmak beklenmez: normal giriş yeni bir test hesabıyla doğrulanır.
 
     Windows PowerShell 5.1 gerekir.
 
@@ -373,19 +375,27 @@ try {
     }
 
     # ---- Web: giriş -----------------------------------------------------------
-    # Giriş formu: anti-forgery token sayfadan alınır. Başarılı giriş 302 ile ana sayfaya döner.
-    function Connect-Web {
-        param([string]$Label, $Client, [string]$Email, [string]$Secret)
+    # Giriş formunu gönderir; anti-forgery token sayfadan alınır. Token yoksa $null döner.
+    function Send-WebLogin {
+        param($Client, [string]$Email, [string]$Secret)
 
         $loginPage = Send-SmokeRequest $Client 'GET' "$WebUrl/Account/Login"
         $match = [regex]::Match($loginPage.Body, 'name="__RequestVerificationToken"[^>]*value="([^"]+)"')
-        if (-not $match.Success) {
-            Add-Check 'Web' "${Label}: anti-forgery token sayfada" 'token var' "bulunamadı ($($loginPage.Status))" 'FAIL'
-            return $false
-        }
-        $response = Send-SmokeRequest $Client 'POST' "$WebUrl/Account/Login" -Form @{
+        if (-not $match.Success) { return $null }
+        return Send-SmokeRequest $Client 'POST' "$WebUrl/Account/Login" -Form @{
             Email = $Email; Password = $Secret; RememberMe = 'false'
             '__RequestVerificationToken' = $match.Groups[1].Value
+        }
+    }
+
+    # Başarılı giriş 302 ile ana sayfaya döner.
+    function Connect-Web {
+        param([string]$Label, $Client, [string]$Email, [string]$Secret)
+
+        $response = Send-WebLogin $Client $Email $Secret
+        if ($null -eq $response) {
+            Add-Check 'Web' "${Label}: anti-forgery token sayfada" 'token var' 'bulunamadı' 'FAIL'
+            return $false
         }
         Test-Redirect 'Web' "${Label}: giriş formu" $response '/'
         return ($response.Status -eq 302)
@@ -416,6 +426,81 @@ try {
     else {
         Add-Check 'Web' 'Yönetici: GET /Admin/Users' '200' 'yönetici girişi yapılamadı' 'SKIP'
     }
+
+    # ---- Hesap kilitleme (yalnızca bu betiğin açtığı hesaplarda) ---------------
+    $invalidMessage = 'E-posta veya parola hatalı.'
+    $lockedMessage = 'Çok fazla hatalı deneme. Hesap geçici olarak kilitlendi, lütfen daha sonra tekrar deneyin.'
+    $wrong = 'yanlis-sifre-1'
+
+    function Send-Login {
+        param([string]$Email, [string]$Secret)
+        return Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/login" -Json (New-AuthBody $Email $Secret)
+    }
+
+    # Aynı şifreyle art arda dener; her cevabın durum kodu ve hata mesajı beklenen olmalı.
+    function Test-Attempts {
+        param([string]$Name, [string]$Email, [string]$Secret, [int]$Count, [int]$Expected, [string]$Message)
+
+        $responses = @(1..$Count | ForEach-Object { Send-Login $Email $Secret })
+        $bad = @($responses | Where-Object { $_.Status -ne $Expected -or (Get-JsonValue $_.Body 'error') -ne $Message })
+        $outcome = 'FAIL'
+        if ($bad.Count -eq 0) { $outcome = 'PASS' }
+        Add-Check 'API' $Name (@($Expected) * $Count -join ' ') (@($responses.Status) -join ' ') $outcome
+    }
+
+    function Test-ApiStatus {
+        param([string]$Name, [string]$Email, [string]$Secret, [int]$Expected, [string]$Message)
+
+        $response = Send-Login $Email $Secret
+        if ($Expected -eq 200) {
+            Test-Check 'API' $Name $response 200 ([bool](Get-JsonValue $response.Body 'token')) 'token dolu'
+        }
+        else {
+            Test-Check 'API' $Name $response $Expected ((Get-JsonValue $response.Body 'error') -eq $Message) 'hata mesajı'
+        }
+    }
+
+    function New-TestAccount {
+        param([string]$Label, [string]$Suffix)
+
+        $email = "smoke-$stamp-$Suffix@example.com"
+        $response = Send-SmokeRequest $api 'POST' "$ApiUrl/api/auth/register" -Json (New-AuthBody $email $password)
+        if ($response.Status -eq 201) { $createdEmails.Add($email) }
+        Test-Check 'API' "Kilit testi: $Label hesabı açılır" $response 201
+        return $email
+    }
+
+    # 1) API'de kilitlenen hesap
+    $lockEmail = New-TestAccount 'API kilidi' 'kilit'
+    Test-Attempts 'Yanlış şifre, 1-4. deneme' $lockEmail $wrong 4 401 $invalidMessage
+    Test-ApiStatus 'Yanlış şifre, 5. deneme (kilitlenir)' $lockEmail $wrong 423 $lockedMessage
+    Test-ApiStatus 'Kilitliyken doğru şifre' $lockEmail $password 423 $lockedMessage
+    Test-ApiStatus 'Kilitliyken yanlış şifre' $lockEmail $wrong 423 $lockedMessage
+
+    $lockedWeb = New-SmokeClient
+    $r = Send-WebLogin $lockedWeb $lockEmail $password
+    $text = [System.Net.WebUtility]::HtmlDecode($r.Body)
+    Test-Check 'Web' "API'de kilitlenen hesap web'de de kilitli (doğru şifre)" $r 200 ($text -match 'kilitlendi') 'kilit mesajı'
+    $r = Send-SmokeRequest $lockedWeb 'GET' "$WebUrl/MyFlights"
+    Test-Redirect 'Web' 'Kilitli hesapla oturum açılmamış' $r '/Account/Login'
+
+    # 2) Web'de kilitlenen hesap API'de de kilitli olmalı
+    $webLockEmail = New-TestAccount 'web kilidi' 'webkilit'
+    $webClient = New-SmokeClient
+    $responses = @(1..5 | ForEach-Object { Send-WebLogin $webClient $webLockEmail $wrong })
+    $locked = [System.Net.WebUtility]::HtmlDecode($responses[4].Body) -match 'kilitlendi'
+    Test-Check 'Web' "5 yanlış denemede web'de kilitlenir" $responses[4] 200 $locked 'kilit mesajı'
+    Test-ApiStatus "Web'de kilitlenen hesap API'de de kilitli (doğru şifre)" $webLockEmail $password 423 $lockedMessage
+
+    # 3) Başka hesap etkilenmez; doğru giriş sayacı sıfırlar (4 + 4 yanlış deneme kilitlemez)
+    $counterEmail = New-TestAccount 'sayaç' 'sayac'
+    Test-Attempts 'Sayaç: 4 yanlış deneme' $counterEmail $wrong 4 401 $invalidMessage
+    Test-ApiStatus 'Sayaç: başka hesaplar kilitliyken doğru giriş' $counterEmail $password 200
+    Test-Attempts 'Sayaç: doğru girişten sonra 4 yanlış deneme daha' $counterEmail $wrong 4 401 $invalidMessage
+    Test-ApiStatus 'Sayaç sıfırlandığı için hâlâ kilitli değil' $counterEmail $password 200
+
+    # 4) Var olmayan e-postada sayaç tutulmaz
+    Test-Attempts 'Var olmayan e-posta, 6 deneme' "smoke-$stamp-yok@example.com" $wrong 6 401 $invalidMessage
 }
 catch {
     Add-Check '-' 'Betik yarıda kaldı' 'tamamlanmalı' $_.Exception.Message 'FAIL'

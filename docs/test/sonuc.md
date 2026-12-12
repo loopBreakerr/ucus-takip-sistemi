@@ -2,12 +2,12 @@
 
 Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 
-- Tarih: 12.12.2026 11:31
-- Test edilen sürüm (commit): 2e2131d
+- Tarih: 12.12.2026 11:36
+- Test edilen sürüm (commit): abe1c82
 - API: https://localhost:7114
 - Web: https://localhost:7107
 - Not: http://localhost:5199 isteği https://localhost:7114 adresine yönlendirildi (307); testler bu adreste yapıldı.
-- **Toplam 58 kontrol: 58 PASS, 0 FAIL, 0 SKIP.**
+- **Toplam 74 kontrol: 74 PASS, 0 FAIL, 0 SKIP.**
 
 | No | Bölüm | Kontrol | Beklenen | Gelen | Sonuç |
 |---:|---|---|---|---|---|
@@ -67,15 +67,34 @@ Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 | 54 | Web | Normal kullanıcı: GET /Admin/Users | 302 → /Account/AccessDenied | 302 → /Account/AccessDenied | PASS |
 | 55 | Web | Yönetici: giriş formu | 302 → / | 302 → / | PASS |
 | 56 | Web | Yönetici: GET /Admin/Users | 200, test kullanıcısı listede | 200 | PASS |
-| 57 | API | Temizlik: kullanıcı A listesi boş | 200, kayıt kalmadı | 200 | PASS |
-| 58 | API | Temizlik: kullanıcı B listesi boş | 200, kayıt kalmadı | 200 | PASS |
+| 57 | API | Kilit testi: API kilidi hesabı açılır | 201 | 201 | PASS |
+| 58 | API | Yanlış şifre, 1-4. deneme | 401 401 401 401 | 401 401 401 401 | PASS |
+| 59 | API | Yanlış şifre, 5. deneme (kilitlenir) | 423, hata mesajı | 423 | PASS |
+| 60 | API | Kilitliyken doğru şifre | 423, hata mesajı | 423 | PASS |
+| 61 | API | Kilitliyken yanlış şifre | 423, hata mesajı | 423 | PASS |
+| 62 | Web | API'de kilitlenen hesap web'de de kilitli (doğru şifre) | 200, kilit mesajı | 200 | PASS |
+| 63 | Web | Kilitli hesapla oturum açılmamış | 302 → /Account/Login | 302 → /Account/Login | PASS |
+| 64 | API | Kilit testi: web kilidi hesabı açılır | 201 | 201 | PASS |
+| 65 | Web | 5 yanlış denemede web'de kilitlenir | 200, kilit mesajı | 200 | PASS |
+| 66 | API | Web'de kilitlenen hesap API'de de kilitli (doğru şifre) | 423, hata mesajı | 423 | PASS |
+| 67 | API | Kilit testi: sayaç hesabı açılır | 201 | 201 | PASS |
+| 68 | API | Sayaç: 4 yanlış deneme | 401 401 401 401 | 401 401 401 401 | PASS |
+| 69 | API | Sayaç: başka hesaplar kilitliyken doğru giriş | 200, token dolu | 200 | PASS |
+| 70 | API | Sayaç: doğru girişten sonra 4 yanlış deneme daha | 401 401 401 401 | 401 401 401 401 | PASS |
+| 71 | API | Sayaç sıfırlandığı için hâlâ kilitli değil | 200, token dolu | 200 | PASS |
+| 72 | API | Var olmayan e-posta, 6 deneme | 401 401 401 401 401 401 | 401 401 401 401 401 401 | PASS |
+| 73 | API | Temizlik: kullanıcı A listesi boş | 200, kayıt kalmadı | 200 | PASS |
+| 74 | API | Temizlik: kullanıcı B listesi boş | 200, kayıt kalmadı | 200 | PASS |
 
 ## Test verisi temizliği
 
 Uçuş listesi kayıtlarını betik siler. Kullanıcı silen bir uç nokta olmadığından şu hesaplar veritabanında kalır:
 
-- smoke-20261212-113138-a@example.com
-- smoke-20261212-113138-b@example.com
+- smoke-20261212-113638-a@example.com
+- smoke-20261212-113638-b@example.com
+- smoke-20261212-113638-kilit@example.com
+- smoke-20261212-113638-webkilit@example.com
+- smoke-20261212-113638-sayac@example.com
 
 pgAdmin'de önce kontrol edip sonra silmek için (rol bağlantıları kendiliğinden silinir):
 
