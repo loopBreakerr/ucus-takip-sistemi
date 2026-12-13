@@ -24,7 +24,7 @@ class PriceInput extends StatelessWidget {
     return TextFormField(
       enabled: enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(labelText: label, suffixText: 'USD'),
+      decoration: InputDecoration(labelText: '$label (USD)'),
       validator: (value) => parseUsdPrice(value) == null
           ? 'Sıfırdan büyük, en fazla iki ondalıklı bir tutar gir.'
           : null,

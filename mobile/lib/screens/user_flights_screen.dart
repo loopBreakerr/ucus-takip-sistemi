@@ -106,48 +106,15 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
     });
   }
 
-  Future<void> _createAlert(UserFlight flight) async {
-    final form = GlobalKey<FormState>();
-    double? target;
-    final price = await showDialog<double>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('${flight.flightNumber} fiyat alarmı'),
-        content: Form(
-          key: form,
-          child: PriceInput(
-            label: 'Hedef fiyat',
-            onSaved: (value) => target = value,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Vazgeç'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final state = form.currentState!;
-              if (!state.validate()) return;
-              state.save();
-              Navigator.pop(dialogContext, target);
-            },
-            child: const Text('Alarm kur'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || price == null) return;
-    await _run(() async {
-      try {
-        final alert = await _alertsApi.createPriceAlert(flight.id, price);
-        if (mounted) setState(() => _alerts[flight.id] = alert);
-      } on AlertsApiException catch (error) {
-        if (error.statusCode == 409) await _loadAlerts();
-        rethrow;
-      }
-    });
-  }
+  Future<void> _createAlert(UserFlight flight, double price) => _run(() async {
+    try {
+      final alert = await _alertsApi.createPriceAlert(flight.id, price);
+      if (mounted) setState(() => _alerts[flight.id] = alert);
+    } on AlertsApiException catch (error) {
+      if (error.statusCode == 409) await _loadAlerts();
+      rethrow;
+    }
+  });
 
   Future<void> _deleteAlert(PriceAlert alert) => _run(() async {
     try {
@@ -222,6 +189,7 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
     final currency = flight.currency;
     final alert = _alertsLoaded ? _alerts[flight.id] : null;
     return Card.outlined(
+      key: ValueKey(flight.id),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -268,13 +236,9 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
               ),
             ),
           if (_alertsLoaded && alert?.isActive != true)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                onPressed: _busy ? null : () => _createAlert(flight),
-                icon: const Icon(Icons.add_alert_outlined),
-                label: const Text('Alarm kur'),
-              ),
+            _TargetPriceForm(
+              enabled: !_busy,
+              onSubmit: (price) => _createAlert(flight, price),
             ),
           Align(
             alignment: AlignmentDirectional.centerEnd,
@@ -345,6 +309,55 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TargetPriceForm extends StatefulWidget {
+  const _TargetPriceForm({required this.enabled, required this.onSubmit});
+
+  final bool enabled;
+  final ValueChanged<double> onSubmit;
+
+  @override
+  State<_TargetPriceForm> createState() => _TargetPriceFormState();
+}
+
+class _TargetPriceFormState extends State<_TargetPriceForm> {
+  final _formKey = GlobalKey<FormState>();
+  late double _price;
+
+  void _submit() {
+    final form = _formKey.currentState!;
+    if (!form.validate()) return;
+    form.save();
+    FocusScope.of(context).unfocus();
+    widget.onSubmit(_price);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            PriceInput(
+              label: 'Hedef fiyat',
+              enabled: widget.enabled,
+              onSaved: (price) => _price = price,
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: widget.enabled ? _submit : null,
+              icon: const Icon(Icons.add_alert_outlined),
+              label: const Text('Alarm kur'),
+            ),
+          ],
         ),
       ),
     );

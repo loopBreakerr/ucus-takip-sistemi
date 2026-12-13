@@ -75,9 +75,13 @@ void main() {
     expect(requests, 2);
   });
 
-  testWidgets('Shows flights in order, opens tracking and confirms deletion', (
+  testWidgets('Saves inline USD targets and preserves flight actions', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final methods = <String>[];
     final aircraftApi = AircraftApiClient(
       client: MockClient((request) async {
@@ -137,6 +141,7 @@ void main() {
     );
     addTearDown(api.close);
     Map<String, Object>? alert;
+    var alertAttempts = 0;
     final alertsApi = AlertsApiClient(
       readToken: () async => 'session',
       client: MockClient((request) async {
@@ -151,6 +156,12 @@ void main() {
               'userFlightId': 41,
               'targetPrice': 40.25,
             });
+            if (++alertAttempts == 1) {
+              return http.Response(
+                '{"error":"Alarm servisi gecici olarak mesgul."}',
+                503,
+              );
+            }
             alert = {
               'id': 81,
               'userFlightId': 41,
@@ -191,22 +202,51 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Alarm kur').first);
-    await tester.pumpAndSettle();
-    final dialogSubmit = find.descendant(
-      of: find.byType(AlertDialog),
+    final firstCard = find.ancestor(of: first, matching: find.byType(Card));
+    final secondCard = find.ancestor(of: second, matching: find.byType(Card));
+    final firstTarget = find.descendant(
+      of: firstCard,
+      matching: find.widgetWithText(TextFormField, 'Hedef fiyat (USD)'),
+    );
+    final secondTarget = find.descendant(
+      of: secondCard,
+      matching: find.widgetWithText(TextFormField, 'Hedef fiyat (USD)'),
+    );
+    final submit = find.descendant(
+      of: firstCard,
       matching: find.text('Alarm kur'),
     );
-    await tester.tap(dialogSubmit);
+    expect(firstTarget, findsOneWidget);
+    expect(secondTarget, findsOneWidget);
+
+    await tester.enterText(firstTarget, '0');
+    await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.textContaining('Sıfırdan büyük'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '40,25');
-    await tester.tap(dialogSubmit);
+    expect(alertAttempts, 0);
+
+    await tester.enterText(firstTarget, '40,25');
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Alarm servisi gecici olarak mesgul.'), findsOneWidget);
+    String valueOf(Finder field) => tester
+        .widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+    expect(valueOf(firstTarget), '40,25');
+    expect(valueOf(secondTarget), isEmpty);
+
+    await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('Hedef fiyat · 40.25 USD'), findsOneWidget);
+    expect(firstTarget, findsNothing);
+    expect(secondTarget, findsOneWidget);
     await tester.tap(find.byTooltip('Alarmı kaldır'));
     await tester.pumpAndSettle();
     expect(find.text('Hedef fiyat · 40.25 USD'), findsNothing);
+    expect(firstTarget, findsOneWidget);
 
     final delete = find.byTooltip('TK1865 seferini sil');
     await tester.tap(delete);
