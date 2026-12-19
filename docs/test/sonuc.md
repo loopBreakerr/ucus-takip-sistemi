@@ -208,3 +208,13 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'smoke-%@example.com';
 DELETE FROM "Flights" WHERE "FlightNumber" IN ('ZZ 9901', 'ZZ 9902', 'ZZ 9904', 'ZZ 9907');
 DELETE FROM "PriceHistory" WHERE "FlightNumber" IN ('ZZ 9904', 'ZZ 9907');
 ```
+
+## 19 Aralık 2026 temiz klon çalıştırması
+
+Aynı betik, depo GitHub'dan temiz bir klasöre klonlanıp ayrı bir veritabanıyla (migration'larla sıfırdan oluşturuldu) çalıştırıldı. Gerçek veritabanına dokunulmadı; test veritabanı ve klon iş bitince silindi.
+
+- Tarih: 19.12.2026
+- Test edilen sürüm (commit): d570970
+- Ortam: temiz klon, API ve web `https` profilleriyle
+- **Toplam 177 kontrol: 177 PASS, 0 FAIL, 0 SKIP.**
+- Not: bu çalıştırmanın ayrıntılı tablosu saklanmadı; kontroller yukarıdaki tablodakilerle aynıdır. Betik her çalıştığında bu dosyayı baştan yazar, bu bölüm elle eklenmiştir.
