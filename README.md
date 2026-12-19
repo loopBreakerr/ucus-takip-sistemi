@@ -15,4 +15,8 @@ Kullanıcıların uçuş arayıp seferleri hesabına kaydedebildiği ve uçuşla
 ASP.NET Core (MVC + API), Flutter, PostgreSQL, SerpApi, ADSB.lol
 
 ## Kurulum
-Proje ilerledikçe eklenecek.
+Uygulama; web (ASP.NET Core MVC), Android (Flutter) ve ortak bir ASP.NET Core API üzerinden çalışır. Kullanıcı rota ve tarihe göre uçuş fiyatlarını arar, seferleri kendi listesine ekler ve hedef fiyat alarmı kurar; fiyat hedefe inince bildirim alır. Canlı harita, ADSB.lol verisiyle uçakları gösterir. API ve web aynı PostgreSQL veritabanını kullanır; fiyatlar varsayılan olarak simüle edilir, gerçek fiyat için SerpApi ayarlanabilir.
+
+**Teknolojiler:** ASP.NET Core 10 (API + MVC), Entity Framework Core, PostgreSQL, Flutter, SerpApi, ADSB.lol.
+
+Gereksinimler, veritabanı, gizli ayarlar, çalıştırma sırası ve sık karşılaşılan hatalar için **[docs/kurulum.md](docs/kurulum.md)** dosyasına bak.
