@@ -2,8 +2,9 @@
 
 Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 
-- Tarih: 12.12.2026 12:00
-- Test edilen sürüm (commit): 9838b99
+- Tarih: 19.12.2026 11:21
+- Test edilen sürüm (commit): 4b84781
+- Çalıştırılan kod: 4b84781 üzerine, bu NuGet 10.0.16 güncellemesini içeren sürüm. Deponun temiz bir klonunda ve ayrı bir veritabanıyla (`ucustakip_nuget_testi`) çalıştırıldı; gerçek veritabanına dokunulmadı.
 - API: https://localhost:7114
 - Web: https://localhost:7107
 - Not: http://localhost:5199 isteği https://localhost:7114 adresine yönlendirildi (307); testler bu adreste yapıldı.
@@ -193,11 +194,11 @@ Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 
 Uçuş listesi kayıtlarını betik siler. Kullanıcı silen bir uç nokta olmadığından şu hesaplar veritabanında kalır:
 
-- smoke-20261212-120057-a@example.com
-- smoke-20261212-120057-b@example.com
-- smoke-20261212-120057-kilit@example.com
-- smoke-20261212-120057-webkilit@example.com
-- smoke-20261212-120057-sayac@example.com
+- smoke-20261219-112146-a@example.com
+- smoke-20261219-112146-b@example.com
+- smoke-20261219-112146-kilit@example.com
+- smoke-20261219-112146-webkilit@example.com
+- smoke-20261219-112146-sayac@example.com
 
 pgAdmin'de önce kontrol edip sonra silmek için (rol bağlantıları kendiliğinden silinir):
 
@@ -208,13 +209,3 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'smoke-%@example.com';
 DELETE FROM "Flights" WHERE "FlightNumber" IN ('ZZ 9901', 'ZZ 9902', 'ZZ 9904', 'ZZ 9907');
 DELETE FROM "PriceHistory" WHERE "FlightNumber" IN ('ZZ 9904', 'ZZ 9907');
 ```
-
-## 19 Aralık 2026 temiz klon çalıştırması
-
-Aynı betik, depo GitHub'dan temiz bir klasöre klonlanıp ayrı bir veritabanıyla (migration'larla sıfırdan oluşturuldu) çalıştırıldı. Gerçek veritabanına dokunulmadı; test veritabanı ve klon iş bitince silindi.
-
-- Tarih: 19.12.2026
-- Test edilen sürüm (commit): d570970
-- Ortam: temiz klon, API ve web `https` profilleriyle
-- **Toplam 177 kontrol: 177 PASS, 0 FAIL, 0 SKIP.**
-- Not: bu çalıştırmanın ayrıntılı tablosu saklanmadı; kontroller yukarıdaki tablodakilerle aynıdır. Betik her çalıştığında bu dosyayı baştan yazar, bu bölüm elle eklenmiştir.

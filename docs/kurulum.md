@@ -50,7 +50,7 @@ cd ucus-takip-sistemi
 dotnet build UcusTakip.sln
 ```
 
-Derlemede `NU1902` / `NU1903` ("bilinen güvenlik açığı") uyarıları görünebilir; bunlar bağımlılık bildirimleridir ve derlemeyi durdurmaz.
+Derleme uyarısız tamamlanmalıdır. İleride `NU1902` / `NU1903` ("bilinen güvenlik açığı") uyarısı görünürse bu bir bağımlılık bildirimidir ve derlemeyi durdurmaz; ilgili paketin düzeltilmiş yama sürümüne çıkın.
 
 ## 3. Veritabanı
 
@@ -231,7 +231,7 @@ Sonuç `docs/test/sonuc.md` dosyasına yazılır. Test, `smoke-...@example.com` 
 | `CERTIFICATE_VERIFY_FAILED` (Flutter / Dart) | Ağ filtresi SSL'i araya girip yeniden imzalıyor (yukarıdaki satırla aynı kök neden), ya da uygulama dev sertifikalı `https://localhost` adresine bağlanmaya çalışıyor | Ağı değiştir; mobil için API'yi `http` profiliyle çalıştır. Sertifika doğrulamasını kapatma |
 | `git pull` "Your local changes to mobile/pubspec.lock would be overwritten" | `flutter pub get`, Flutter sürümüne bağlı paketlerin (örn. `vector_math`) sürümünü değiştirip `mobile/pubspec.lock`'u günceller. Temiz klonda bile 4 bağımlılık değişti | `git checkout -- mobile/pubspec.lock` (ya da `git stash`) ile geri al, `git pull` yap, sonra `flutter pub get`. Bu dosyayı kendi commit'ine katma. Kalıcı çözüm için ekip aynı Flutter sürümünü kullanmalı |
 | `dotnet ef`: "araç sürümü çalışma zamanından eski" | Uyarıdır, komut yine çalışır | `dotnet tool update --global dotnet-ef` |
-| `NU1902` / `NU1903` uyarıları | NuGet denetimi bazı paket sürümlerini "bilinen açık" diye işaretliyor | Derlemeyi durdurmaz; paket sürümleri ayrıca güncellenmeli |
+| `NU1902` / `NU1903` uyarıları | NuGet denetimi bir paket sürümünü "bilinen açık" diye işaretliyor | Derlemeyi durdurmaz; `dotnet list package --vulnerable --include-transitive` ile bakıp paketi düzeltilmiş yama sürümüne çıkarın |
 | "address already in use" (5199, 7114, 7107, 5234) | Önceki API/web süreci hâlâ çalışıyor | Eski süreci kapat; `Get-NetTCPConnection -LocalPort 5199` ile kimin tuttuğuna bak |
 | `flutter run` / `flutter build apk`: "Android Gradle Plugin version (9.1.0) is lower than Flutter's minimum supported version ... 9.1.1" | Projedeki AGP, Flutter 3.50.2'nin istediğinden eski (bölüm 5.3) | `--android-skip-build-dependency-validation` bayrağıyla çalıştır |
 | Gradle bellek yetersizliği (`OutOfMemoryError`) | Android Studio, emülatör ve Gradle aynı anda belleği tüketiyor | Gereksiz emülatörleri kapat; `gradle.properties` zaten 2 GB ile sınırlı |

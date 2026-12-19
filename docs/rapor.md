@@ -51,10 +51,10 @@ Yığın tercihlerinin gerekçesi depoda ayrıca yazılı değildir; aşağıdak
 | Teknoloji | Sürüm (depodan) | Kullanıldığı yer | Gerekçe |
 |---|---|---|---|
 | .NET / ASP.NET Core | `net10.0` (SDK 10.0.401 ile derlendi) | `api/`, `web/`, `data/` | API ve MVC web aynı dilde ve aynı veri katmanını paylaşır; Identity, JWT ve arka plan servisi hazır gelir |
-| ASP.NET Core Identity | 10.0.14 | Kullanıcı, rol, parola, kilitleme | Parola özetleme, benzersiz e-posta, rol ve hesap kilitleme hazırdır; API ve web **aynı kullanıcı tablosunu** kullanır |
-| Entity Framework Core + Npgsql | EF Core 10.0.14, Npgsql provider 10.0.3 | `data/` | Migration ile şema yönetimi; PostgreSQL'e özgü `jsonb`, `ON CONFLICT` ve danışma kilidi kullanılıyor |
+| ASP.NET Core Identity | 10.0.16 | Kullanıcı, rol, parola, kilitleme | Parola özetleme, benzersiz e-posta, rol ve hesap kilitleme hazırdır; API ve web **aynı kullanıcı tablosunu** kullanır |
+| Entity Framework Core + Npgsql | EF Core 10.0.16, Npgsql provider 10.0.3 | `data/` | Migration ile şema yönetimi; PostgreSQL'e özgü `jsonb`, `ON CONFLICT` ve danışma kilidi kullanılıyor |
 | PostgreSQL | 18.6 ile denendi | Veritabanı | Arama önbelleği için `jsonb`, kota sayacı için atomik `INSERT ... ON CONFLICT`, alarm kontrolü için `pg_advisory_lock` |
-| JWT (`Microsoft.AspNetCore.Authentication.JwtBearer`) | 10.0.14 | API kimlik doğrulaması | Mobil istemci çerez yerine belirteçle çalışır |
+| JWT (`Microsoft.AspNetCore.Authentication.JwtBearer`) | 10.0.16 | API kimlik doğrulaması | Mobil istemci çerez yerine belirteçle çalışır |
 | Swashbuckle (Swagger UI) | 10.3.1 | API (yalnızca Development) | Uç noktaları denemek ve belgelemek için; "Bearer" şeması tanımlı |
 | SerpApi (Google Flights) | — | Uçuş arama ve fiyat | Ücretsiz plan ayda 250 istek verir (`kapsam.md` bölüm 8); bu yüzden önbellek, kota ve simüle yedek eklendi |
 | ADSB.lol | `v2/point`, `v2/callsign` uçları | Canlı uçak konumu | Anahtarsız, açık ADS-B verisi; yalnızca IP başına günlük sınır var (bölüm 7) |
@@ -360,13 +360,15 @@ Kapsam belgesindeki ifade: "Fiyat alarmı: kullanıcı rota, tarih ve hedef fiya
 | **CORS** | Yalnızca Development'ta ve yalnızca `http://localhost:7357` (Flutter web önizleme) için |
 | **Mobil** | Belirteç `flutter_secure_storage`'da; düz HTTP yalnızca debug ve yerel adreslerde |
 
-**Bilinen NuGet güvenlik uyarıları** (`dotnet restore`/`build` çıktısı, 19.12.2026; derlemeyi durdurmaz, düzeltilmedi):
+**NuGet güvenlik uyarıları: giderildi (19.12.2026).** `dotnet restore` çıktısında üç paket için NU1902/NU1903 uyarısı vardı. Üçü için de düzeltilmiş sürüm 10.0.16'dır; aynı ana sürüm içinde (10.0.x) kararlı yama sürümüne çıkılarak giderildi. Güncellemeden sonra `dotnet list package --vulnerable --include-transitive` üç projede de güvenlik açığı olan paket bildirmiyor ve `dotnet build` 0 uyarı, 0 hata veriyor.
 
-| Paket | Sürüm | Uyarı |
-|---|---|---|
-| `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | 10.0.14 | NU1902, orta önem (GHSA-47j5-f64q-w7xc) |
-| `Microsoft.Extensions.Identity.Core` | 10.0.14 | NU1902 orta, NU1903 yüksek (GHSA-fq9x-gv3c-8fxr) |
-| `Microsoft.Bcl.Cryptography` | 10.0.2 | NU1903, yüksek (GHSA-jhxf-6qff-p2jg) |
+| Paket | Önce | Sonra | Uyarı |
+|---|---|---|---|
+| `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | 10.0.14 | 10.0.16 | NU1902, orta (GHSA-47j5-f64q-w7xc) |
+| `Microsoft.Extensions.Identity.Core` (geçişli) | 10.0.14 | 10.0.16 | NU1902 orta, NU1903 yüksek (GHSA-fq9x-gv3c-8fxr) |
+| `Microsoft.Bcl.Cryptography` (geçişli, API'ye doğrudan başvuru eklendi) | 10.0.2 | 10.0.16 | NU1903, yüksek (GHSA-jhxf-6qff-p2jg) |
+
+Aynı ana sürüm içinde tutarlılık için `Microsoft.EntityFrameworkCore.Design`, `Microsoft.AspNetCore.Authentication.JwtBearer` ve `Microsoft.AspNetCore.OpenApi` paketleri de 10.0.16'ya çıkarıldı. Bu bildirimler ilgili .NET çalışma zamanı paketlerini de kapsar; geliştirme makinesindeki çalışma zamanı 10.0.12'dir ve onun güncellenmesi depo dışında, makine düzeyinde bir işlemdir.
 
 **Bilinen güvenlik eksikleri:** (1) API'de giriş/kayıt için hız sınırlayıcı yoktur (yalnızca hesap kilidi); (2) JWT için yenileme veya iptal uç noktası yoktur, belirteç 8 saat geçerlidir; (3) yerel veritabanı parolasının güçlü seçilmesi önerilir (denetimde tek karakterlik bir yerel parola görüldü, repoda değildir); (4) Leaflet betiği ve stili `unpkg.com` CDN'inden yüklenir; sürüm sabit (`1.9.4`) ve `integrity` (SRI) öznitelikli olduğundan değiştirilmiş dosya çalışmaz, ancak harita CDN erişimine bağlıdır.
 
@@ -380,12 +382,14 @@ Depoda **.NET birim test projesi yoktur**; API ve web, uçtan uca bir duman test
 
 Betik çalışan API ve web'e karşı HTTP istekleri atar, sonuçları `docs/test/sonuc.md` dosyasına yazar. Dış servise (SerpApi, ADSB.lol) istek atmaz.
 
-- **Sonuçlar** (her iki çalıştırma `docs/test/sonuc.md` içinde kayıtlıdır):
+- **Sonuçlar:** `docs/test/sonuc.md` en son çalıştırmanın tam tablosunu içerir; 12 Aralık çalıştırmasının tablosu dosyanın git geçmişindeki önceki sürümündedir.
 
   | Tarih | Commit | Ortam | Sonuç |
   |---|---|---|---|
   | 12 Aralık 2026 | `9838b99` | Geliştirme ortamı | 177 kontrol: **177 PASS**, 0 FAIL, 0 SKIP (112 API + 65 web) |
-  | 19 Aralık 2026 | `d570970` | Depoyu GitHub'dan temiz klonlayıp ayrı bir veritabanıyla | 177 kontrol: **177 PASS**, 0 FAIL, 0 SKIP |
+  | 19 Aralık 2026 | `4b84781` üzerine, NuGet 10.0.16 güncellemesini içeren sürüm | Depodan temiz klon, ayrı veritabanı (`ucustakip_nuget_testi`); tam tablo `sonuc.md` içinde | 177 kontrol: **177 PASS**, 0 FAIL, 0 SKIP |
+
+  Aynı betik `d570970` sürümünde de temiz klonda 177/177 geçmişti; o çalıştırmanın ayrıntılı kaydı tutulmadı.
 
 - Kapsam: kayıt/giriş/parola kuralları; token'sız/imzası bozuk/yetkisiz erişim (401/403); kişisel liste ve kullanıcılar arası yalıtım; aircraft parametre doğrulamaları; fiyat alarmı yaşam döngüsü (kurma, tetikleme, tekrar tetiklememe, yeniden kurulma, ikinci düşüş, silme, sefer silinince alarmın silinmesi); bildirimler (okundu, tümünü okundu, başkasının bildirimi); yönetici sahte fiyat ve alarm kontrolü; web sayfalarında rol yönlendirmeleri ve anti-forgery; hesap kilitleme (API ve web ortak kilit, sayaç sıfırlama, var olmayan e-posta).
 - Betik test hesapları (`smoke-...@example.com`) ve `ZZ 99xx` seferleri bırakır; temizleme SQL'i `sonuc.md` içindedir.
@@ -437,7 +441,7 @@ Temiz kurulum denetiminde bulunan eksikler: README'deki kurulum bölümü boştu
 11. **Aircraft tablosunun doldurulmaması.** `Aircraft` ve `Flights.AircraftId` şemada duruyor ama kodda doldurulmuyor.
 12. **Fiyat geçmişinin arayüzde gösterilmemesi.** Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; rota için geçmiş ekranı ya da uç noktası yok.
 13. **Veri modeli PNG'sinin eski olması.** `veri-modeli.png` 25 Ekim'den beri güncellenmedi; `PriceOverrides` ve sonradan eklenen sütunlar DBML'de de yok.
-14. **Test ve altyapı.** .NET birim testi yok; Leaflet CDN'e bağımlı; Android derlemesi için AGP 9.1.1'e yükseltme gerekiyor; NuGet güvenlik uyarıları çözülmedi.
+14. **Test ve altyapı.** .NET birim testi yok; Leaflet CDN'e bağımlı; Android derlemesi için AGP 9.1.1'e yükseltme gerekiyor.
 
 ---
 
@@ -498,7 +502,7 @@ Git commit sayıları (21 Ekim – 19 Aralık 2026, tüm dallar):
 **Gelecek çalışma (öncelik sırasına göre öneriler):**
 
 1. Android derlemesini kalıcı düzeltmek (AGP 9.1.0 → 9.1.1) ve `mobile/pubspec.lock` politikasını belirlemek.
-2. NuGet güvenlik uyarılarının giderilmesi (bölüm 9).
+2. Bağımlılık yama sürümlerinin düzenli izlenmesi (NuGet güvenlik uyarıları 19.12.2026'da giderildi, bölüm 9) ve geliştirme makinesindeki .NET çalışma zamanının güncellenmesi.
 3. Fiyat geçmişinin arayüzde gösterilmemesinin giderilmesi (rota için fiyat geçmişi ekranı/uç noktası) ve "fiyat düşüşü" alarm türü.
 4. Firebase Cloud Messaging ile Android anlık bildirimi.
 5. Yöneticinin kullanıcı düzenleme/silme araçları.
