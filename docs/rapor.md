@@ -357,7 +357,7 @@ Kapsam belgesindeki ifade: "Fiyat alarmı: kullanıcı rota, tarih ve hedef fiya
 | Konu | Uygulama |
 |---|---|
 | **Gizli bilgiler** | Bağlantı dizesi, `Jwt:Key`, `Admin:*`, `SerpApi:Key` yalnızca `dotnet user-secrets` (ya da ortam değişkeni) ile verilir; repoda yoktur. `.gitignore` `bin/`, `obj/`, `.vs/`, `*.user`, `.env`, `appsettings.Development.json`, `secrets.json` dosyalarını kapsar. `appsettings.json` dosyaları izlenir ve gizli değer içermez |
-| **Sızıntı denetimi** | 27.12.2026'da çalışma ağacı ve tüm commit geçmişi (78 commit) tarandı: geliştirme ortamındaki gerçek bağlantı dizesi, veritabanı parolası, `Jwt:Key`, SerpApi anahtarı ve yönetici bilgileri hiçbirinde bulunmadı; `appsettings.Development.json`, `secrets.json`, `.env`, keystore ve `local.properties` hiç commit edilmemiş |
+| **Sızıntı denetimi** | 27 Aralık 2026 itibarıyla çalışma ağacı ve tüm git geçmişi tarandı: geliştirme ortamındaki gerçek bağlantı dizesi, veritabanı parolası, `Jwt:Key`, SerpApi anahtarı ve yönetici bilgileri hiçbirinde bulunmadı; `appsettings.Development.json`, `secrets.json`, `.env`, keystore ve `local.properties` hiç commit edilmemiş |
 | **Parola** | Identity parola özeti; en az 6 karakter + 1 rakam; benzersiz e-posta. Yönetici parolası belgelere ve betiklere yazılmaz, `Admin:Password` ayarından okunur |
 | **Hesap kilitleme** | 5 hatalı denemede 5 dk (bölüm 5.2); API ve web ortak |
 | **Rol kontrolü** | `[Authorize(Roles = "Admin")]` (API ve web); kullanıcı verisi uç noktalarında kimlik her zaman oturumdan alınır; başkasının kaydına erişim 404 döner |
@@ -486,7 +486,7 @@ Plan belgesinde lider ve sorumlu üye haftalara göre atanmıştı. Uygulamada l
 
 ### 13.3 Git commit sayıları
 
-27.12.2026 itibarıyla depoda 82 commit vardır (`git shortlog -sn`; bu raporun commit'i dâhil).
+Bu commit hariç, 27 Aralık 2026 itibarıyla depoda 82 commit vardır (`git shortlog -sn`). Tablodaki `mobile/` dağılımı da aynı sayıma aittir.
 
 | Üye | Toplam commit | `mobile/` altında dosya değiştiren | `mobile/` dışında dosya değiştiren |
 |---|:-:|:-:|:-:|
