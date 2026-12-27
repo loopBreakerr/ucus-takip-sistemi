@@ -486,14 +486,16 @@ Plan belgesinde lider ve sorumlu üye haftalara göre atanmıştı. Uygulamada l
 
 ### 13.3 Git commit sayıları
 
-Bu commit hariç, 27 Aralık 2026 itibarıyla depoda 82 commit vardır (`git shortlog -sn`). Tablodaki `mobile/` dağılımı da aynı sayıma aittir.
+Bu commit hariç, 27 Aralık 2026 itibarıyla depoda 83 commit vardır (`git shortlog -sn`). Tablodaki `mobile/` dağılımı da aynı sayıma aittir.
 
 | Üye | Toplam commit | `mobile/` altında dosya değiştiren | `mobile/` dışında dosya değiştiren |
 |---|:-:|:-:|:-:|
-| Furkan Günel | 67 | 2 (`.gitkeep` ve Android Gradle Plugin yükseltmesi) | 66 |
+| Furkan Günel | 68 | 2 (`.gitkeep` ve Android Gradle Plugin yükseltmesi) | 67 |
 | Hakkı Erdem Çelik | 15 | 15 | 3 (`api/Program.cs` ve `api/Controllers/AuthController.cs`) |
 
-Bir commit iki alanda da dosya değiştirebildiği için iki sütunun toplamı toplam sayıdan büyük olabilir. Furkan Günel'in sayısına, git'te "Furkan" adıyla görünen ilk "Initial commit" dâhildir.
+Bir commit hem `mobile/` içindeki hem dışındaki dosyalara dokunabildiği için iki sütun birden sayılır; sütun toplamı toplam commit sayısından büyük olabilir.
+
+Furkan Günel'in sayısına, git'te "Furkan" adıyla görünen ilk "Initial commit" dâhildir.
 
 ---
 
