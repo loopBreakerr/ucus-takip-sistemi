@@ -109,7 +109,10 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
   Future<void> _createAlert(UserFlight flight, double price) => _run(() async {
     try {
       final alert = await _alertsApi.createPriceAlert(flight.id, price);
-      if (mounted) setState(() => _alerts[flight.id] = alert);
+      if (!mounted) return;
+      setState(() => _alerts[flight.id] = alert);
+      // Kurma yanıtında son fiyat yok; liste web'deki gibi yeniden okunur.
+      await _loadAlerts();
     } on AlertsApiException catch (error) {
       if (error.statusCode == 409) await _loadAlerts();
       rethrow;
@@ -222,12 +225,18 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
               title: Text(
                 'Hedef fiyat · ${alert.targetPrice.toStringAsFixed(2)} USD',
               ),
-              subtitle: Text(
-                !alert.isActive
-                    ? 'Pasif'
-                    : alert.isTriggered
-                    ? 'Tetiklendi'
-                    : 'Aktif',
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    !alert.isActive
+                        ? 'Pasif'
+                        : alert.isTriggered
+                        ? 'Tetiklendi'
+                        : 'Aktif',
+                  ),
+                  Text(alert.lastPriceText),
+                ],
               ),
               trailing: IconButton(
                 tooltip: 'Alarmı kaldır',

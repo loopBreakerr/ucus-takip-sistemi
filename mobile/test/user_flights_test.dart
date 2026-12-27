@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ucus_takip_mobile/models/flight_search_response.dart';
+import 'package:ucus_takip_mobile/models/price_alert.dart';
 import 'package:ucus_takip_mobile/screens/flight_details_screen.dart';
 import 'package:ucus_takip_mobile/screens/user_flights_screen.dart';
 import 'package:ucus_takip_mobile/services/aircraft_api_client.dart';
@@ -276,5 +277,99 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Giriş yap'), findsOneWidget);
     expect(find.text('Uçuşların için giriş yap.'), findsOneWidget);
+  });
+
+  Map<String, Object?> alertJson(int flightId, [Map<String, Object?>? last]) =>
+      {
+        'id': flightId + 100,
+        'userFlightId': flightId,
+        'targetPrice': 50,
+        'isActive': true,
+        'isTriggered': false,
+        ...?last,
+      };
+
+  test('Parses the last checked price, also when it is missing', () {
+    final checkedAt = DateTime.utc(2026, 12, 27, 10, 13).toLocal();
+    final when = '${displayDate(checkedAt)} ${displayTime(checkedAt)}';
+    PriceAlert parse(Object? price) => PriceAlert.fromJson(
+      alertJson(1, {
+        'lastPrice': price,
+        'lastCurrency': 'USD',
+        'lastCheckedAt': '2026-12-27T10:13:00Z',
+      }),
+    );
+
+    expect(parse(35).lastPrice, 35);
+    expect(parse(35).lastPriceText, 'Son fiyat: 35 USD ($when)');
+    expect(parse(100.0).lastPriceText, 'Son fiyat: 100 USD ($when)');
+    expect(parse(170.5).lastPriceText, 'Son fiyat: 170.5 USD ($when)');
+
+    final explicitNulls = PriceAlert.fromJson(
+      alertJson(1, {
+        'lastPrice': null,
+        'lastCurrency': null,
+        'lastCheckedAt': null,
+      }),
+    );
+    for (final alert in [explicitNulls, PriceAlert.fromJson(alertJson(1))]) {
+      expect(alert.lastPrice, isNull);
+      expect(alert.lastCheckedAt, isNull);
+      expect(alert.lastPriceText, 'Henüz kontrol edilmedi');
+    }
+  });
+
+  testWidgets('Shows the last price next to the alert, or that none exists', (
+    tester,
+  ) async {
+    final api = UserFlightsApiClient(
+      readToken: () async => 'session',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode([
+            for (final id in [1, 2])
+              {
+                'id': id,
+                'flightNumber': 'TK$id',
+                'airline': 'THY',
+                'from': 'IST',
+                'to': 'FCO',
+                'departureTime': '2026-12-05T23:30:00',
+                'arrivalTime': '2026-12-06T01:00:00',
+                'price': null,
+                'currency': null,
+              },
+          ]),
+          200,
+        ),
+      ),
+    );
+    final alertsApi = AlertsApiClient(
+      readToken: () async => 'session',
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode([
+            alertJson(1, {
+              'lastPrice': 35,
+              'lastCurrency': 'USD',
+              'lastCheckedAt': '2026-12-27T10:13:00Z',
+            }),
+            alertJson(2),
+          ]),
+          200,
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    addTearDown(alertsApi.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UserFlightsScreen(api: api, alertsApi: alertsApi),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Son fiyat: 35 USD ('), findsOneWidget);
+    expect(find.text('Henüz kontrol edilmedi'), findsOneWidget);
   });
 }
