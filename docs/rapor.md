@@ -1,14 +1,14 @@
-# Web ve Mobil Uçuş Takip Sistemi — Proje Raporu (Taslak)
+# Web ve Mobil Uçuş Takip Sistemi — Proje Raporu
 
-**Ders:** BLM4581 Ağ Tabanlı Teknolojiler ve Uygulamaları
-**Dönem:** 2026–2027 Güz
-**Grup:** TRackers — Hakkı Erdem Çelik (23291225), Furkan Günel (23290977)
-**Üniversite:** [DOĞRULA: kullanıcı yazacak]
-**Bölüm:** [DOĞRULA: kullanıcı yazacak]
-**Ders sorumlusu:** [DOĞRULA: kullanıcı yazacak]
-**Taslak tarihi / depo durumu:** 19.12.2026, `main` dalı, son commit `0270da3`
+**Ders:** BLM4581 Ağ Tabanlı Teknolojiler ve Uygulamaları  
+**Dönem:** 2026–2027 Güz  
+**Grup:** TRackers — Hakkı Erdem Çelik (23291225), Furkan Günel (23290977)  
+**Üniversite:** ____________________  
+**Bölüm:** ____________________  
+**Ders sorumlusu:** ____________________  
+**Rapor tarihi / depo durumu:** 27.12.2026, `main` dalı, son kod commit'i `b8748f4`
 
-> **Taslak notu.** Bu belgedeki bilgiler depodaki kod, migration ve belgelerden çıkarılmıştır. Teslimden önce yalnızca kapaktaki üniversite, bölüm ve ders sorumlusu alanları doldurulmalı ve bu üç işaret silinmelidir. Terimler: **plan belgesi**, dersin "Web Uçuş Takip Sistemi" adlı, web odaklı proje planıdır (depoda yoktur; içeriği ekip tarafından aktarılmıştır). **Kapsam belgesi**, depodaki [kapsam.md](kapsam.md) dosyasıdır.
+> **Terimler.** Bu belgedeki bilgiler depodaki kod, migration ve belgelerden çıkarılmıştır. **Plan belgesi**, dersin "Web Uçuş Takip Sistemi" adlı, web odaklı proje planıdır (depoda yoktur; içeriği ekip tarafından aktarılmıştır). **Kapsam belgesi**, depodaki [kapsam.md](kapsam.md) dosyasıdır.
 
 ---
 
@@ -62,7 +62,7 @@ Yığın tercihlerinin gerekçesi depoda ayrıca yazılı değildir; aşağıdak
 | Leaflet + OpenStreetMap | Leaflet 1.9.4 (unpkg CDN'den) | Web canlı harita | Bağımlılıksız, hafif harita kütüphanesi; mobilde karşılığı `flutter_map` |
 | Bootstrap, jQuery, jQuery Validation | Bootstrap 5.3.3, jQuery 3.7.1, jQuery Validation 1.21.0 (`web/wwwroot/lib` dosya başlıklarından) | Web arayüzü ve form doğrulama | MVC şablonuyla gelen varsayılan arayüz kitleri |
 
-**Yönetim araçları:** `dotnet-ef` (migration), `dotnet user-secrets` (gizli ayarlar), Git/GitHub (`loopBreakerr/ucus-takip-sistemi`), dbdiagram.io (veri modeli diyagramı).
+**Yönetim araçları:** `dotnet-ef` (migration), `dotnet user-secrets` (gizli ayarlar), Git/GitHub (`loopBreakerr/ucus-takip-sistemi`), dbdiagram.io (ilk veri modeli diyagramı), `@softwaretechnik/dbml-renderer` (güncel `veri-modeli.png`, DBML'den), `@mermaid-js/mermaid-cli` (şema görselleri).
 
 ---
 
@@ -76,7 +76,7 @@ Yığın tercihlerinin gerekçesi depoda ayrıca yazılı değildir; aşağıdak
 - **`mobile/`:** Flutter uygulaması; her şeyi API üzerinden yapar.
 
 ```mermaid
-flowchart LR
+flowchart TB
     TR[Tarayıcı]
     MB[Flutter mobil<br/>Android]
 
@@ -101,6 +101,8 @@ flowchart LR
     API -->|"arama (önbellek ve kota sonrası)"| SERP
     API -->|"çağrı kodu, çevre uçaklar"| ADSB
 ```
+
+Görsel: [docs/img/mimari.png](img/mimari.png)
 
 **Alarm kontrolünün üç tetikleyicisi vardır:** API'deki arka plan servisi (açılıştan 1 dakika sonra, sonra `Alerts:IntervalHours`, varsayılan 24 saatte bir), `POST /api/admin/alerts/check` ve web yönetici sayfasındaki düğme. API ve web ayrı süreçler olduğu için çift bildirim üretilmesin diye kontrol, PostgreSQL danışma kilidiyle (`pg_advisory_lock`, anahtar 7461001) tek seferde yalnızca bir süreçte çalışır.
 
@@ -131,6 +133,8 @@ sequenceDiagram
     K->>S: Zil / bildirim listesi
     S->>D: NotificationService
 ```
+
+Görsel: [docs/img/alarm-akisi.png](img/alarm-akisi.png)
 
 ---
 
@@ -187,19 +191,21 @@ Veri modeli üç aşamadan geçti:
 | Aşama | Tablolar |
 |---|---|
 | **Plan belgesi** (web odaklı) | 4 tablo: `Users`, `Flights`, `Aircraft`, `UserFlights` |
-| **Kapsam belgesi dönemi** (25.10.2026, `docs/veri-modeli.dbml` ve `veri-modeli.png`) | 8 tablo: plandakilere ek olarak `PriceAlerts`, `PriceHistory`, `Notifications`, `ApiUsage` (fiyat alarmı, bildirim ve API kotası için) |
+| **Kapsam belgesi dönemi** (25.10.2026, `docs/veri-modeli.dbml` ve `veri-modeli.png`) | 8 tablo (dosyanın ilk sürümü): plandakilere ek olarak `PriceAlerts`, `PriceHistory`, `Notifications`, `ApiUsage` (fiyat alarmı, bildirim ve API kotası için). 15.11.2026'da DBML'e `SearchCache` eklenerek 9 tabloya çıktı; 19.12.2026'daki güncellemeye kadar DBML bu 9 tabloluk haliyle kaldı |
 | **Gerçek şema** (19.12.2026) | 16 tablo (bölüm 4.1–4.2) |
+
+**Güncel `docs/veri-modeli.dbml` gerçek şemadır:** 16 tabloyu, sütun adı ve tiplerini, birincil/yabancı anahtarları, benzersiz ve süzgeçli indeksleri, silme davranışlarını ve modeldeki varsayılan değerleri model anlık görüntüsüne (`data/Migrations/AppDbContextModelSnapshot.cs`) ve veritabanına göre birebir içerir; tablolar beş grupta toplanmıştır. `veri-modeli.png` bu DBML'den, yani gerçek şemadan yeniden üretildi.
 
 Plandaki 4 tablodan gerçek şemaya farklar:
 
 1. **`Users` → Identity.** Tek `Users` tablosu (`email`, `password_hash`, `role`) yerine 7 Identity tablosu kullanıldı; rol artık `AspNetRoles` / `AspNetUserRoles` ile tutulur, parola özeti `AspNetUsers` içindedir.
 2. **Kapsam belgesiyle gelen tablolar:** `PriceAlerts`, `PriceHistory`, `Notifications`, `ApiUsage`.
-3. **Sonradan eklenen tablolar:** `SearchCache` (15.11, DBML'e eklendi) ve `PriceOverrides` (12.12, **DBML'e eklenmedi**).
-4. **`UserFlights` genişledi** (05.12): sefer bilgisi ve fiyat kopyalanıyor. DBML güncellendi; PNG diyagramı güncellenmedi.
-5. **`PriceAlerts` ve `PriceHistory` genişledi** (12.12): alarmın bir sefere bağlanması (`FlightId`), tetiklenme zamanı (`TriggeredAt`), fiyat geçmişinde sefer numarası ve kaynak. **Bu sütunlar DBML'de yok.**
-6. **Adlandırma:** DBML `snake_case` (örn. `flight_number`), gerçek şema `PascalCase`; geçmiş tablosu `PriceHistory` (tekil). Para alanları `decimal(18,2)`.
+3. **Sonradan eklenen tablolar:** `SearchCache` (15.11; DBML'e aynı gün eklendi) ve `PriceOverrides` (12.12; DBML'e 19.12.2026'daki güncellemeyle eklendi).
+4. **`UserFlights` genişledi** (05.12): sefer bilgisi ve fiyat kopyalanıyor. DBML'e aynı gün işlendi.
+5. **`PriceAlerts` ve `PriceHistory` genişledi** (12.12): alarmın bir sefere bağlanması (`FlightId`), tetiklenme zamanı (`TriggeredAt`), fiyat geçmişinde sefer numarası ve kaynak. Bu sütunlar DBML'e 19.12.2026'daki güncellemeyle eklendi.
+6. **Adlandırma:** ilk DBML `snake_case` adlar kullanıyordu (örn. `flight_number`); gerçek şema `PascalCase`'dir (`FlightNumber`) ve güncel DBML gerçek adları kullanır. Geçmiş tablosu `PriceHistory` (tekil). Para alanları `decimal(18,2)`.
 7. **Aircraft tablosunun doldurulmaması:** `Aircraft` ve `Flights.AircraftId` şemada duruyor ama kodda doldurulmuyor.
-8. **Veri modeli PNG'sinin eski olması:** `veri-modeli.png` 25 Ekim'de eklenmiş ve bir daha değişmemiştir; güncel şemayı göstermez.
+8. **Veri modeli diyagramı:** `veri-modeli.png` 25 Ekim'de eklenmişti ve şemadan geride kalmıştı; güncel DBML'den (gerçek şemadan) yeniden üretildi.
 
 ---
 
@@ -351,7 +357,7 @@ Kapsam belgesindeki ifade: "Fiyat alarmı: kullanıcı rota, tarih ve hedef fiya
 | Konu | Uygulama |
 |---|---|
 | **Gizli bilgiler** | Bağlantı dizesi, `Jwt:Key`, `Admin:*`, `SerpApi:Key` yalnızca `dotnet user-secrets` (ya da ortam değişkeni) ile verilir; repoda yoktur. `.gitignore` `bin/`, `obj/`, `.vs/`, `*.user`, `.env`, `appsettings.Development.json`, `secrets.json` dosyalarını kapsar. `appsettings.json` dosyaları izlenir ve gizli değer içermez |
-| **Sızıntı denetimi** | 19.12.2026'da çalışma ağacı ve tüm commit geçmişi (71 commit) tarandı: `appsettings*.json` geçmişinde bağlantı dizesi/anahtar/parola yok; `.env`, keystore, `local.properties` hiç commit edilmemiş; gerçek anahtar ve parola değerleri geçmişte bulunmadı. Denetimden sonra 2 belge commit'i eklendi (bölüm 11) |
+| **Sızıntı denetimi** | 27.12.2026'da çalışma ağacı ve tüm commit geçmişi (78 commit) tarandı: geliştirme ortamındaki gerçek bağlantı dizesi, veritabanı parolası, `Jwt:Key`, SerpApi anahtarı ve yönetici bilgileri hiçbirinde bulunmadı; `appsettings.Development.json`, `secrets.json`, `.env`, keystore ve `local.properties` hiç commit edilmemiş |
 | **Parola** | Identity parola özeti; en az 6 karakter + 1 rakam; benzersiz e-posta. Yönetici parolası belgelere ve betiklere yazılmaz, `Admin:Password` ayarından okunur |
 | **Hesap kilitleme** | 5 hatalı denemede 5 dk (bölüm 5.2); API ve web ortak |
 | **Rol kontrolü** | `[Authorize(Roles = "Admin")]` (API ve web); kullanıcı verisi uç noktalarında kimlik her zaman oturumdan alınır; başkasının kaydına erişim 404 döner |
@@ -370,7 +376,7 @@ Kapsam belgesindeki ifade: "Fiyat alarmı: kullanıcı rota, tarih ve hedef fiya
 
 Aynı ana sürüm içinde tutarlılık için `Microsoft.EntityFrameworkCore.Design`, `Microsoft.AspNetCore.Authentication.JwtBearer` ve `Microsoft.AspNetCore.OpenApi` paketleri de 10.0.16'ya çıkarıldı. Bu bildirimler ilgili .NET çalışma zamanı paketlerini de kapsar; geliştirme makinesindeki çalışma zamanı 10.0.12'dir ve onun güncellenmesi depo dışında, makine düzeyinde bir işlemdir.
 
-**Bilinen güvenlik eksikleri:** (1) API'de giriş/kayıt için hız sınırlayıcı yoktur (yalnızca hesap kilidi); (2) JWT için yenileme veya iptal uç noktası yoktur, belirteç 8 saat geçerlidir; (3) yerel veritabanı parolasının güçlü seçilmesi önerilir (denetimde tek karakterlik bir yerel parola görüldü, repoda değildir); (4) Leaflet betiği ve stili `unpkg.com` CDN'inden yüklenir; sürüm sabit (`1.9.4`) ve `integrity` (SRI) öznitelikli olduğundan değiştirilmiş dosya çalışmaz, ancak harita CDN erişimine bağlıdır.
+**Bilinen güvenlik eksikleri:** (1) API'de giriş/kayıt için hız sınırlayıcı yoktur (yalnızca hesap kilidi); (2) JWT için yenileme veya iptal uç noktası yoktur, belirteç 8 saat geçerlidir; (3) Leaflet betiği ve stili `unpkg.com` CDN'inden yüklenir; sürüm sabit (`1.9.4`) ve `integrity` (SRI) öznitelikli olduğundan değiştirilmiş dosya çalışmaz, ancak harita CDN erişimine bağlıdır.
 
 ---
 
@@ -398,7 +404,7 @@ Betik çalışan API ve web'e karşı HTTP istekleri atar, sonuçları `docs/tes
 
 ### 10.2 Flutter testleri
 
-`mobile/test` altında 5 dosya (`aircraft_map`, `flight_api_client`, `notifications`, `user_flights`, `widget`). 19.12.2026'da temiz klonda `flutter test`: **23 test geçti**; `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı (kullanımdan kalkan `material.dart` üyeleri). `flutter build apk --debug` ancak `--android-skip-build-dependency-validation` bayrağıyla geçti (bölüm 11).
+`mobile/test` altında 5 dosya (`aircraft_map`, `flight_api_client`, `notifications`, `user_flights`, `widget`). 19.12.2026'da temiz klonda `flutter test`: **23 test geçti**; `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı (kullanımdan kalkan `material.dart` üyeleri). O tarihte `flutter build apk --debug` AGP 9.1.0 ile ancak `--android-skip-build-dependency-validation` bayrağıyla geçiyordu; AGP 9.1.1'e yükseltildikten sonra (Flutter 3.50.2) bayraksız derleme başarılı, `flutter test` yine 23/23 geçti; Flutter × AGP tablosu bölüm 11'dedir.
 
 ### 10.3 El ile test akışları
 
@@ -422,7 +428,18 @@ Ayrıntılı adımlar, gizli ayar tabloları ve sık karşılaşılan hatalar i�
 4. **Çalıştırma:** API (`https` profili, 7114) → web (`https` profili, 7107). Mobil için API `http` profiliyle (5199) başlatılır, emülatör `10.0.2.2:5199` adresini kullanır; web `ApiBaseUrl` ayarı `http://localhost:5199` yapılır.
 5. **Doğrulama:** `docs/test/smoke-test.ps1`.
 
-Temiz kurulum denetiminde bulunan eksikler: README'deki kurulum bölümü boştu (denetimden sonra dolduruldu); `dotnet-ef` için araç manifesti yok; Android derlemesi AGP 9.1.0 ile Flutter 3.50.2'nin istediği en az 9.1.1 sürümü arasındaki uyumsuzluk yüzünden `--android-skip-build-dependency-validation` bayrağı gerektiriyor; `mobile/pubspec.lock` izleniyor ve `flutter pub get` ile değişerek `git pull` çakışmasına yol açıyor.
+**Android derlemesi (Flutter × AGP):**
+
+| Flutter | AGP | Sonuç |
+|---|---|---|
+| 3.50.2 (Furkan) | 9.1.0 | Bayraksız derleme AGP doğrulama hatasıyla durdu; `--android-skip-build-dependency-validation` ile geçti (19.12.2026 temiz kurulum denetimi) |
+| 3.50.2 (Furkan) | 9.1.1 | `flutter build apk --debug` **bayraksız başarılı** (`app-debug.apk`, yaklaşık 8 dk 14 sn); `flutter test`: **23 test geçti** (20.12.2026, `b8748f4`) |
+| 3.47.6, Dart 3.13.5 (Hakkı) | 9.1.0 | `flutter build apk --debug` **bayraksız başarılı**; `flutter test`: 23/23 geçti (20.12.2026, Hakkı'nın makinesi) |
+| 3.47.6, Dart 3.13.5 (Hakkı) | 9.1.1 | `flutter build apk --debug` **bayraksız başarılı**; `flutter test`: 23/23 geçti (20.12.2026, Hakkı'nın makinesi) |
+
+AGP 9.1.1 için Gradle 9.3.1 yeterlidir (AGP 9.1.x asgari Gradle sürümü 9.3.1). Derlemede Flutter, Gradle 9.3.1, AGP 9.1.1 ve Kotlin için "desteği yakında düşecek" uyarıları verir (önerilen: Gradle ≥ 9.5.0, AGP ≥ 9.3.1, Kotlin ≥ 2.4.20); bunlar uyarıdır, derlemeyi durdurmaz. Hakkı'nın satırları, kendi makinesinde ve kendi agent'ı ile hazırladığı 20 Aralık makine raporuna dayanır (bu çalışmada yeniden denenmedi). Hakkı'nın makinesinde `flutter analyze` analiz sunucusu hata verdi, `dart analyze` ise temiz çıktı.
+
+Temiz kurulum denetiminde bulunan eksikler: README'deki kurulum bölümü boştu (denetimden sonra dolduruldu); `dotnet-ef` için araç manifesti yok; Android derlemesi AGP 9.1.0 ile Flutter 3.50.2'nin istediği en az 9.1.1 sürümü arasında uyumsuzdu (AGP 9.1.1'e yükseltilerek giderildi, yukarıdaki tablo); `mobile/pubspec.lock` izleniyor ve `flutter pub get` ile değişerek `git pull` çakışmasına yol açıyor.
 
 ---
 
@@ -440,58 +457,43 @@ Temiz kurulum denetiminde bulunan eksikler: README'deki kurulum bölümü boştu
 10. **Kullanıcı yönetimi.** Yönetici kullanıcıları yalnızca listeler; düzenleme/silme yok (kullanıcı silen bir uç nokta bulunmaz).
 11. **Aircraft tablosunun doldurulmaması.** `Aircraft` ve `Flights.AircraftId` şemada duruyor ama kodda doldurulmuyor.
 12. **Fiyat geçmişinin arayüzde gösterilmemesi.** Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; rota için geçmiş ekranı ya da uç noktası yok.
-13. **Veri modeli PNG'sinin eski olması.** `veri-modeli.png` 25 Ekim'den beri güncellenmedi; `PriceOverrides` ve sonradan eklenen sütunlar DBML'de de yok.
-14. **Test ve altyapı.** .NET birim testi yok; Leaflet CDN'e bağımlı; Android derlemesi için AGP 9.1.1'e yükseltme gerekiyor.
+13. **Test ve altyapı.** .NET birim testi yok; Leaflet CDN'e bağımlı.
+14. **Flutter'ın yeni sürüm uyarıları.** Android derlemesi Gradle 9.3.1, AGP 9.1.1 ve Kotlin ile "desteği yakında düşecek" uyarıları veriyor; Flutter Gradle ≥ 9.5.0, AGP ≥ 9.3.1 ve Kotlin ≥ 2.4.20 öneriyor. Uyarılar derlemeyi durdurmuyor (bayraksız derleme ve 23 test geçiyor); teslim öncesi risk almamak için bu sürümlere yükseltilmedi.
 
 ---
 
-## 13. İş bölümü ve haftalık özet
+## 13. İş bölümü
 
 ### 13.1 Plan belgesindeki 9 haftalık plan
 
-Plan belgesinde 9 haftalık bir takvim ve her hafta için bir **lider** tanımlıdır: 1–5. haftalarda Hakkı Erdem Çelik, 6–9. haftalarda Furkan Günel. "İkisi" yazan haftalarda iki üye birlikte çalışır. 1–4. haftalar için kesin tarih verilmemiştir.
+Plan belgesinde 9 haftalık bir takvim ve her hafta için bir **lider** tanımlıdır: 1–5. haftalarda Hakkı Erdem Çelik, 6–9. haftalarda Furkan Günel. "İkisi" yazan haftalarda iki üye birlikte çalışır.
 
-| Hafta | Plan belgesindeki konu | Lider | Çalışan | Tarih aralığı |
-|:-:|---|---|---|---|
-| 1 | Gereksinimler, ekran taslakları, API bağlantıları | Hakkı | ikisi | Ekim sonu – Kasım ortası |
-| 2 | Web/API altyapısı | Hakkı | — | Ekim sonu – Kasım ortası |
-| 3 | PostgreSQL, kayıt, roller | Hakkı | — | Ekim sonu – Kasım ortası |
-| 4 | SerpApi arama ve detay | Hakkı | — | Ekim sonu – Kasım ortası |
-| 5 | ADSB haritası | Hakkı | — | 23–29 Kasım |
-| 6 | Kişisel liste ve sefer–uçak eşleştirmesi | Furkan | — | 30 Kasım – 6 Aralık |
-| 7 | Yetkilendirme ve işlev testleri | Furkan | ikisi | 7–13 Aralık |
-| 8 | Çalıştırılabilir sürüm, kurulum açıklaması ve rapor | Furkan | ikisi | 14–20 Aralık |
-| 9 | Son kontroller ve teslim | Furkan | ikisi | 21–27 Aralık |
+| Hafta | Plan belgesindeki konu | Lider | Çalışan |
+|:-:|---|---|---|
+| 1 | Gereksinimler, ekran taslakları, API bağlantıları | Hakkı | ikisi |
+| 2 | Web/API altyapısı | Hakkı | — |
+| 3 | PostgreSQL, kayıt, roller | Hakkı | — |
+| 4 | SerpApi arama ve detay | Hakkı | — |
+| 5 | ADSB haritası | Hakkı | — |
+| 6 | Kişisel liste ve sefer–uçak eşleştirmesi | Furkan | — |
+| 7 | Yetkilendirme ve işlev testleri | Furkan | ikisi |
+| 8 | Çalıştırılabilir sürüm, kurulum açıklaması ve rapor | Furkan | ikisi |
+| 9 | Son kontroller ve teslim | Furkan | ikisi |
 
-### 13.2 Git geçmişinde görülen çalışma
-
-İlk dört hafta için kesin tarih verilmediğinden bu haftalar tek satırda, commit tarihleriyle özetlenmiştir.
-
-| Hafta | Tarih | Git'te görülen iş |
-|:-:|---|---|
-| 1–4 | 21 Ekim – 15 Kasım | Depo, klasör yapısı, `.gitignore`, README, kapsam belgesi, veri modeli diyagramı ve DBML (21–25 Ekim). API ve MVC iskeleti, uçuş arama uç noktası ve simüle fiyat sağlayıcı, web arama sayfası, Flutter uçuş aramasının API'ye bağlanması (1 Kasım). PostgreSQL, Identity ve veri modeli tabloları; kayıt, giriş ve JWT; web kayıt/giriş/yönetici ekranı; mobil hesap ve yönetici akışı (8 Kasım). SerpApi sağlayıcısı, kota sayacı, simüle yedek, `SearchCache` ve arama önbelleği, sonuç kaynağı rozeti, sefer detayı, yönetici kullanım göstergesi; mobil veri kaynağı rozeti ve sefer detay ekranı (15 Kasım) |
-| 5 | 23–29 Kasım | Mobil arama ve sefer detaylarının düzenlenmesi (24 Kasım) |
-| 6 | 30 Kasım – 6 Aralık | ADSB.lol yakındaki uçaklar, web canlı harita ve uçak paneli (1 Aralık); mobil canlı mini harita (2 Aralık); kişisel uçuş listesi (veri, API, web), IATA→ICAO çağrı kodu tablosu, çağrı koduyla ve sefer numarasıyla uçak sorgusu, takip modu, 429 davranışı, ADSB.lol atfı; mobil kişisel liste ve seferi haritada takip (5 Aralık) |
-| 7 | 7–13 Aralık | Duman testi betiği ve hesap kilitleme; fiyat alarmı (veri, API, arka plan servisi), bildirimler, `PriceOverrides`, web alarm arayüzü, zil, yönetici sayfası ve demo senaryosu; mobil hesap kilidi, fiyat alarmları, bildirimler ve yönetici araçları (12–13 Aralık) |
-| 8 | 14–20 Aralık | Temiz kurulum denetimi, `docs/kurulum.md` ve README kurulum bölümü (19 Aralık); rapor taslağı |
-| 9 | 21–27 Aralık | Henüz başlamadı |
-
-### 13.3 Plandan sapmalar
+### 13.2 Plandan sapmalar
 
 Plan belgesinde lider ve sorumlu üye haftalara göre atanmıştı. Uygulamada liderlik haftalık koordinasyon, sunum ve teslim sorumluluğu olarak yürütüldü; geliştirme iş bölümü Furkan Günel: web, API ve veri katmanı, Hakkı Erdem Çelik: Flutter mobil uygulama şeklinde gerçekleşti.
 
-Git commit sayıları (21 Ekim – 19 Aralık 2026, tüm dallar):
+### 13.3 Git commit sayıları
 
-| Dönem | Furkan Günel | Hakkı Erdem Çelik |
-|---|:-:|:-:|
-| 1–4. haftalar (21 Ekim – 15 Kasım) | 22 | 6 |
-| 5. hafta (23–29 Kasım) | 0 | 1 |
-| 6. hafta (30 Kasım – 6 Aralık) | 17 | 4 |
-| 7. hafta (7–13 Aralık) | 18 | 3 |
-| 8. hafta (14–20 Aralık) | 2 | 0 |
-| **Toplam** | **59** | **14** |
+27.12.2026 itibarıyla depoda 82 commit vardır (`git shortlog -sn`; bu raporun commit'i dâhil).
 
-`mobile/` altında dosya değiştiren commit sayısı: Furkan Günel 1 (`.gitkeep`), Hakkı Erdem Çelik 14. `mobile/` dışında dosya değiştiren commit sayısı: Furkan Günel 59, Hakkı Erdem Çelik 3 (`api/Program.cs` ve `api/Controllers/AuthController.cs`). Furkan Günel'in sayısına depodaki ilk "Initial commit" dâhildir.
+| Üye | Toplam commit | `mobile/` altında dosya değiştiren | `mobile/` dışında dosya değiştiren |
+|---|:-:|:-:|:-:|
+| Furkan Günel | 67 | 2 (`.gitkeep` ve Android Gradle Plugin yükseltmesi) | 66 |
+| Hakkı Erdem Çelik | 15 | 15 | 3 (`api/Program.cs` ve `api/Controllers/AuthController.cs`) |
+
+Bir commit iki alanda da dosya değiştirebildiği için iki sütunun toplamı toplam sayıdan büyük olabilir. Furkan Günel'in sayısına, git'te "Furkan" adıyla görünen ilk "Initial commit" dâhildir.
 
 ---
 
@@ -501,15 +503,15 @@ Git commit sayıları (21 Ekim – 19 Aralık 2026, tüm dallar):
 
 **Gelecek çalışma (öncelik sırasına göre öneriler):**
 
-1. Android derlemesini kalıcı düzeltmek (AGP 9.1.0 → 9.1.1) ve `mobile/pubspec.lock` politikasını belirlemek.
-2. Bağımlılık yama sürümlerinin düzenli izlenmesi (NuGet güvenlik uyarıları 19.12.2026'da giderildi, bölüm 9) ve geliştirme makinesindeki .NET çalışma zamanının güncellenmesi.
-3. Fiyat geçmişinin arayüzde gösterilmemesinin giderilmesi (rota için fiyat geçmişi ekranı/uç noktası) ve "fiyat düşüşü" alarm türü.
-4. Firebase Cloud Messaging ile Android anlık bildirimi.
-5. Yöneticinin kullanıcı düzenleme/silme araçları.
-6. Giriş için hız sınırlayıcı, JWT yenileme/iptal ve kilitlemenin eşzamanlı isteklere karşı sağlamlaştırılması.
-7. Canlı takipte tarih kontrolü, havayolu tablosunun genişletilmesi ve harfli çağrı kodları için alternatif eşleştirme (örn. rota ve konuma dayalı).
-8. .NET birim/entegrasyon testleri ve sürekli entegrasyon.
-9. Veri modeli PNG'sinin eski olmasının giderilmesi (DBML güncellenip diyagramın yeniden üretilmesi).
+1. `mobile/pubspec.lock` politikasını belirlemek.
+2. Flutter'ın önerdiği daha yeni sürümlere geçmek: Gradle ≥ 9.5.0, AGP ≥ 9.3.1, Kotlin ≥ 2.4.20 (şu an Gradle 9.3.1, AGP 9.1.1; uyarılar derlemeyi durdurmuyor, teslim öncesi risk almamak için yükseltilmedi; bölüm 12).
+3. Bağımlılık yama sürümlerinin düzenli izlenmesi (NuGet güvenlik uyarıları 19.12.2026'da giderildi, bölüm 9) ve geliştirme makinesindeki .NET çalışma zamanının güncellenmesi.
+4. Fiyat geçmişinin arayüzde gösterilmemesinin giderilmesi (rota için fiyat geçmişi ekranı/uç noktası) ve "fiyat düşüşü" alarm türü.
+5. Firebase Cloud Messaging ile Android anlık bildirimi.
+6. Yöneticinin kullanıcı düzenleme/silme araçları.
+7. Giriş için hız sınırlayıcı, JWT yenileme/iptal ve kilitlemenin eşzamanlı isteklere karşı sağlamlaştırılması.
+8. Canlı takipte tarih kontrolü, havayolu tablosunun genişletilmesi ve harfli çağrı kodları için alternatif eşleştirme (örn. rota ve konuma dayalı).
+9. .NET birim/entegrasyon testleri ve sürekli entegrasyon.
 10. Aircraft tablosunun doldurulmamasının giderilmesi (tablonun kullanılması ya da kaldırılması).
 11. Üretim dağıtımı için yapılandırma (HTTPS, gizli yönetimi, sağlık denetimi).
 
@@ -530,7 +532,8 @@ Git commit sayıları (21 Ekim – 19 Aralık 2026, tüm dallar):
 | ASP.NET Core, Entity Framework Core, Identity | https://learn.microsoft.com/aspnet/core | Uygulama çatısı ve belgeler |
 | Npgsql EF Core sağlayıcısı, PostgreSQL | https://www.npgsql.org/efcore/ ; https://www.postgresql.org/docs/ | Veritabanı |
 | Flutter, `flutter_map` | https://docs.flutter.dev/ ; https://pub.dev/packages/flutter_map | Mobil uygulama |
-| dbdiagram.io | https://dbdiagram.io | Veri modeli diyagramı |
+| dbdiagram.io | https://dbdiagram.io | İlk veri modeli diyagramı |
+| dbml-renderer | https://github.com/softwaretechnik-berlin/dbml-renderer | Güncel veri modeli diyagramı |
 
 **Lisanslar.** Proje lisansı: Ders projesi; lisans belirtilmemiştir. Kullanılan bileşenlerin lisansları aşağıdadır; bu tablo genel bilgidir, ayrıntı için paketlerin kendi sayfalarına bakınız:
 
