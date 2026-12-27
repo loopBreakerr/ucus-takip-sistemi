@@ -59,7 +59,7 @@ Tarayıcıda <http://localhost:7357> adresini aç. API'nin Development CORS ayar
 | Hesabım | Kayıt, giriş ve çıkış, rol bilgisi, geçici hesap kilidi (HTTP 423) mesajı. |
 | Yönetici | Kullanıcı ve rol listesi, alarm kontrolünü elle çalıştırma, sahte fiyat ekleme ve kaldırma. |
 
-Uçuş arama ziyaretçiye açıktır. Kişisel liste, alarmlar ve bildirimler için giriş gerekir. Hedef fiyata ulaşıldığında API uygulama içi bildirim üretir. Alt gezinmedeki okunmamış bildirim rozeti uygulama açıkken 30 saniyede bir yenilenir. Telefona sistem düzeyinde anlık bildirim (FCM) bulunmaz.
+Uçuş arama ziyaretçiye açıktır. Kişisel liste, alarmlar ve bildirimler için giriş gerekir. Hedef fiyata ulaşıldığında API uygulama içi bildirim üretir. Alt gezinmedeki okunmamış bildirim rozeti uygulama açıkken 30 saniyede bir yenilenir. Bu yenilemede okunmamış sayı artmışsa "Yeni bildirim var" uyarısı (SnackBar) çıkar; "Aç" eylemi Bildirimler sekmesine götürür. İlk yüklemede, giriş ve çıkışta ve sayı aynı kaldığında ya da azaldığında uyarı çıkmaz. Uygulama arka plandayken veya kapalıyken uyarı yoktur. Telefona sistem düzeyinde anlık bildirim (push, FCM) bulunmaz.
 
 ## Kullanılan paketler
 
@@ -75,5 +75,7 @@ flutter analyze
 flutter test
 flutter build apk --debug
 ```
+
+`flutter test`, 5 dosyadaki 26 testi çalıştırır.
 
 Uçuş alarmı ve bildirimlerin uçtan uca örnek kullanımı için [demo senaryosuna](../docs/demo-senaryosu.md) bak.
