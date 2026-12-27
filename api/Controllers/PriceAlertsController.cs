@@ -15,15 +15,18 @@ public class PriceAlertsController(PriceAlertService alerts) : ControllerBase
 {
     private const string InvalidSession = "Oturum geçersiz, lütfen tekrar giriş yapın.";
 
-    /// <summary>Giriş yapan kullanıcının alarmları, sefer bilgisiyle.</summary>
+    /// <summary>Giriş yapan kullanıcının alarmları, sefer bilgisi ve son kontrol edilen fiyatla.</summary>
     [HttpGet]
-    [ProducesResponseType<IReadOnlyList<PriceAlertItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<PriceAlertResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken cancellation)
     {
         if (!User.TryGetUserId(out var userId))
             return Unauthorized(new ErrorResponse(InvalidSession));
 
-        return Ok(await alerts.GetForUserAsync(userId, cancellation));
+        var items = await alerts.GetForUserAsync(userId, cancellation);
+        var lastChecks = await alerts.GetLastChecksAsync(userId, cancellation);
+
+        return Ok(items.Select(a => new PriceAlertResponse(a, lastChecks.GetValueOrDefault(a.UserFlightId))));
     }
 
     /// <summary>Uçuş listesindeki bir sefere hedef fiyat (USD) koyar.</summary>
