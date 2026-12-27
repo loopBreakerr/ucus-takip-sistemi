@@ -53,7 +53,7 @@ Tarayıcıda <http://localhost:7357> adresini aç. API'nin Development CORS ayar
 |---|---|
 | Uçuş Ara | Rota ve tarihe göre arama, sonuç kaynağı (SerpApi, önbellek veya simülasyon), canlı mini harita. |
 | Sefer Detayı | Uçuş saatleri, fiyat, süre ve Uçuşlarım listesine kaydetme. |
-| Canlı Harita | ADSB.lol üzerinden yakındaki uçaklar, irtifa göstergesi, çağrı kodu veya sefer numarasıyla takip. |
+| Canlı Harita | ADSB.lol üzerinden yakındaki uçaklar, irtifa göstergesi, kayıtlı seferden canlı takip. |
 | Uçuşlarım | Kaydedilen seferler, listeden çıkarma, canlı takip, sefer kartında USD cinsinden hedef fiyatla alarm kurma ve kaldırma. |
 | Bildirimler | Okunmamış bildirim sayısı rozeti, tek tek veya tümünü okundu işaretleme ve listeyi yenileme. |
 | Hesabım | Kayıt, giriş ve çıkış, rol bilgisi, geçici hesap kilidi (HTTP 423) mesajı. |
