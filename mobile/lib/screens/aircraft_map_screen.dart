@@ -76,6 +76,9 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   static const _movementDelay = Duration(milliseconds: 600);
 
   final _map = MapController();
+  final _searchInput = TextEditingController();
+  bool _searching = false;
+  String? _searchMessage;
   late final AircraftApiClient _api = widget.api ?? AircraftApiClient();
   late final TileLayer _tiles = TileLayer(
     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -95,6 +98,8 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   bool _loading = true;
   bool get _isPreview => widget.onExpand != null;
   bool get _isTracking => widget.flightNumber != null;
+  // Elle arama yalnızca tam ekran haritada; önizleme ve sefer takibinde yok.
+  bool get _canSearch => !_isPreview && !_isTracking;
   bool get _canLoad => mounted && _mapReady && !_suspended && widget.active;
 
   @override
@@ -133,6 +138,7 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
     _cancelLoad();
     _lifecycle.dispose();
     _map.dispose();
+    _searchInput.dispose();
     if (widget.api == null) _api.close();
     super.dispose();
   }
@@ -190,6 +196,104 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  /// Web'deki gibi: boşluklar atılır, Türkçe İ/ı de I sayılır, büyük harf.
+  static String _normalizeCallsign(String value) => value
+      .replaceAll(RegExp(r'\s+'), '')
+      .replaceAll(RegExp('[İı]'), 'I')
+      .toUpperCase();
+
+  Future<void> _search() async {
+    if (_searching || !_mapReady) return;
+    final code = _normalizeCallsign(_searchInput.text);
+    // Geçersiz girdi için istek atılmaz (ADSB.lol günlük sınırı).
+    final problem = code.isEmpty
+        ? 'Çağrı kodu yazın (örn. THY661).'
+        : RegExp(r'^[A-Z0-9]{2,8}$').hasMatch(code)
+        ? null
+        : 'Çağrı kodu 2-8 harf ya da rakam olmalıdır.';
+    if (problem != null) {
+      setState(() => _searchMessage = problem);
+      return;
+    }
+    _searchInput.text = code;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _searching = true;
+      _searchMessage = null;
+    });
+    try {
+      final aircraft = await _api.byCallsign(code);
+      if (!mounted) return;
+      // Haritayı taşımak, mevcut hareket mantığıyla çevredeki uçakları yükler.
+      _map.move(
+        LatLng(aircraft.latitude, aircraft.longitude),
+        _map.camera.zoom,
+      );
+      _showDetails(aircraft);
+    } on AircraftApiException catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _searchMessage = error.statusCode == 404
+            ? 'Bulunamadı: $code çağrı koduyla havada bir uçak görünmüyor.'
+            : _errorMessage(error),
+      );
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Widget _searchBar() {
+    final message = _searchMessage;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('callsignField'),
+                  controller: _searchInput,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    labelText: 'Çağrı kodu',
+                    hintText: 'THY661',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) => _search(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: const Key('callsignSearch'),
+                onPressed: _searching || _api.rateLimitError != null
+                    ? null
+                    : _search,
+                child: const Text('Ara'),
+              ),
+            ],
+          ),
+          if (message != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   String _errorMessage(AircraftApiException error) =>
@@ -452,6 +556,7 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_canSearch) _searchBar(),
         if (!_isPreview) legend,
         Expanded(child: map),
         if (_isPreview) legend,
@@ -460,6 +565,8 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
     if (_isPreview) return content;
 
     return Scaffold(
+      // Arama alanı üstte; klavye açılınca harita küçülüp yeniden yüklenmesin.
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(widget.flightNumber ?? 'Canlı harita'),
         actions: [

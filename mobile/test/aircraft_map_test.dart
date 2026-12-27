@@ -406,4 +406,133 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  group('Callsign search', () {
+    final field = find.byKey(const Key('callsignField'));
+    final button = find.byKey(const Key('callsignSearch'));
+    bool enabled(WidgetTester tester) =>
+        tester.widget<FilledButton>(button).onPressed != null;
+
+    // Çevre isteklerine boş liste döner; arama isteklerini `answer` yanıtlar.
+    Future<List<Uri>> openMap(
+      WidgetTester tester,
+      Future<http.Response> Function() answer,
+    ) async {
+      final searches = <Uri>[];
+      final api = AircraftApiClient(
+        client: MockClient((request) async {
+          if (!request.url.path.contains('/callsign/')) return snapshot();
+          searches.add(request.url);
+          return answer();
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AircraftMapScreen(api: api, tileProvider: TestTiles()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return searches;
+    }
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(field, text);
+      await tester.tap(button);
+      await tester.pump();
+    }
+
+    testWidgets('Rejects empty and invalid input without a request', (
+      tester,
+    ) async {
+      final searches = await openMap(tester, () async => fail('no request'));
+
+      await search(tester, '   ');
+      expect(find.text('Çağrı kodu yazın (örn. THY661).'), findsOneWidget);
+      for (final invalid in ['t', 'thy-661', 'THY661234']) {
+        await search(tester, invalid);
+        expect(
+          find.text('Çağrı kodu 2-8 harf ya da rakam olmalıdır.'),
+          findsOneWidget,
+          reason: invalid,
+        );
+      }
+      expect(searches, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('Trims, uppercases, locks the button and shows the plane', (
+      tester,
+    ) async {
+      final response = Completer<http.Response>();
+      final searches = await openMap(tester, () => response.future);
+
+      await search(tester, '  thy 661 ');
+      expect(searches.single.path, '/api/aircraft/callsign/THY661');
+      expect(enabled(tester), isFalse);
+
+      response.complete(
+        http.Response(
+          jsonEncode({'found': true, 'aircraft': aircraft(longitude: 30)}),
+          200,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ICAO hex'), findsOneWidget);
+      expect(enabled(tester), isTrue);
+      expect(
+        tester
+            .widget<FlutterMap>(find.byType(FlutterMap))
+            .mapController!
+            .camera
+            .center,
+        const LatLng(41.26, 30),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('Explains a missing flight and a network failure', (
+      tester,
+    ) async {
+      var calls = 0;
+      await openMap(tester, () async {
+        if (++calls == 1) return http.Response('{"error":"yok"}', 404);
+        throw http.ClientException('offline');
+      });
+
+      await search(tester, 'zzz999');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Bulunamadı: ZZZ999'), findsOneWidget);
+
+      await search(tester, 'zzz999');
+      await tester.pumpAndSettle();
+      expect(find.text('Uçak verisi servisine bağlanılamadı.'), findsOneWidget);
+      expect(enabled(tester), isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('Uses the shared 429 pause', (tester) async {
+      final searches = await openMap(
+        tester,
+        () async => http.Response(
+          '{"error":"Limit"}',
+          429,
+          headers: {'retry-after': '600'},
+        ),
+      );
+
+      await search(tester, 'THY661');
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Yenileme geçici olarak duraklatıldı.'),
+        findsWidgets,
+      );
+      expect(enabled(tester), isFalse);
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump(const Duration(minutes: 9));
+      expect(searches, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
 }
