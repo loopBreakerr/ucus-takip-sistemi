@@ -57,16 +57,19 @@ flutter run -d emulator-5554
 
 Web açık kalabilir: yönetici sayfası ve **Uçuşlarım** doğrudan veritabanını kullanır. Web'de uçuş araması ya da canlı harita da gösterilecekse [kurulum.md](kurulum.md) bölüm 5.3'teki `ApiBaseUrl` ayarı gerekir.
 
-| # | Kim | Yapılacak | Beklenen |
-|---|---|---|---|
-| M1 | Kullanıcı (mobil) | **Hesabım → Giriş yap** (web'deki hesap) | Oturum açılır |
-| M2 | Kullanıcı (mobil) | **Uçuşlarım**: web'de eklenen seferde **Hedef fiyat** olarak `40` yaz, **Alarm kur** | Seferde **Aktif**, hedef 40.00 USD |
-| M3 | Yönetici (web) | Aynı sefer numarası ve kalkış tarihi için `35` yaz, **Sahte fiyatı kaydet**, sonra **Alarmları şimdi kontrol et** | "Kontrol tamamlandı: … 1 tetiklendi" |
-| M4 | Kullanıcı (mobil) | **Bildirimler** sekmesini aç (gerekirse **Bildirimleri yenile**), **Okundu say** | "… fiyatı hedefinize indi: 35 USD (hedef 40 USD)"; okundu sayılınca rozet kaybolur |
-| M5 | Kullanıcı (mobil) | **Uçuşlarım → Listeyi yenile**, sonra **Alarmı kaldır** | Önce **Tetiklendi**, kaldırınca hedef fiyat kutusu geri gelir |
-| M6 | Yönetici (web) | Sahte fiyatın yanında **Kaldır** | Liste boşalır |
+Alarm kur → sahte fiyat → **Alarmları şimdi kontrol et** → rozet ve banner akışı 27.12.2026'da Pixel_8 emülatöründe denendi (`f554ac1`; hedef 5000, sahte fiyat 1000). Denemede yönetici adımları web sayfasından değil, aynı işi yapan API uç noktalarından yapıldı.
 
-Sefer mobilden de eklenebilir: **Uçuş Ara → Detayı gör → Uçuşlarıma ekle**. Yönetici adımları mobilde **Hesabım → Alarmlar ve sahte fiyat** ekranından da yapılabilir (yönetici hesabıyla giriş yaparak).
+| # | Kim | Yapılacak | Beklenen | Emülatörde |
+|---|---|---|---|---|
+| M1 | Kullanıcı (mobil) | **Hesabım → Giriş yap** (web'deki hesap) | Oturum açılır | Denendi |
+| M2 | Kullanıcı (mobil) | **Uçuşlarım**: web'de eklenen seferde **Hedef fiyat** olarak `40` yaz, **Alarm kur** | Seferde **Aktif**, hedef 40.00 USD | Denendi |
+| M3 | Yönetici (web) | Aynı sefer numarası ve kalkış tarihi için `35` yaz, **Sahte fiyatı kaydet**, sonra **Alarmları şimdi kontrol et** | "Kontrol tamamlandı: … 1 tetiklendi" | Web'den denenmedi (API ile yapıldı) |
+| M4 | Kullanıcı (mobil) | Uygulama açık kalsın, en geç 30 sn bekle; çıkan uyarıda **Aç** | Rozette **1** ve "Yeni bildirim var"; **Aç** ile Bildirimler sekmesinde "… fiyatı hedefinize indi: 35 USD (hedef 40 USD)" | Denendi |
+| M5 | Kullanıcı (mobil) | **Okundu say** | Rozet kaybolur | Denenmedi |
+| M6 | Kullanıcı (mobil) | **Uçuşlarım → Listeyi yenile**, sonra **Alarmı kaldır** | Önce **Tetiklendi**, kaldırınca hedef fiyat kutusu geri gelir | Denenmedi |
+| M7 | Yönetici (web) | Sahte fiyatın yanında **Kaldır** | Liste boşalır | Web'den denenmedi (API ile yapıldı) |
+
+Sefer mobilden de eklenebilir: **Uçuş Ara → Detayı gör → Uçuşlarıma ekle** (denendi). Yönetici adımları mobilde **Hesabım → Alarmlar ve sahte fiyat** ekranından da yapılabilir (denenmedi); ancak telefonda hesap değiştirince sayaç sıfırlandığı için banner çıkmaz. Banner'ı göstermek için mobilde kullanıcı hesabında kal ve yönetici adımlarını web'den yap.
 
 ## Bilinmesi gerekenler
 
