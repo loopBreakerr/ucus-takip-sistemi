@@ -27,11 +27,7 @@ flutter run -d emulator-5554
 
 Emülatör kimliği farklıysa `flutter devices` çıktısındaki kimliği kullan. Android Studio üzerinden de `mobile/` klasörünü açıp Run ile başlatabilirsin.
 
-Projede Android Gradle Plugin (AGP) 9.1.0 kullanılır. Flutter 3.50.2 en az 9.1.1 istediğinden, bu sürümde derleme doğrulaması hatası alınırsa geçici olarak şu komutu kullan:
-
-```bash
-flutter run -d emulator-5554 --android-skip-build-dependency-validation
-```
+Projede Android Gradle Plugin (AGP) 9.1.1 kullanılır; `flutter run` ve `flutter build apk --debug` ek bir bayrak gerektirmeden çalışır. Flutter 3.50.2 ve 3.47.6 ile denendi.
 
 Varsayılan API adresi Android emülatöründe `http://10.0.2.2:5199`, tarayıcı önizlemesinde `http://localhost:5199` adresidir. Farklı bir sunucu için:
 
@@ -79,7 +75,5 @@ flutter analyze
 flutter test
 flutter build apk --debug
 ```
-
-Flutter 3.50.2 ile AGP doğrulama hatası alınırsa `flutter build apk --debug --android-skip-build-dependency-validation` kullanılabilir.
 
 Uçuş alarmı ve bildirimlerin uçtan uca örnek kullanımı için [demo senaryosuna](../docs/demo-senaryosu.md) bak.
