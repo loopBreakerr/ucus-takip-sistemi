@@ -209,3 +209,12 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'smoke-%@example.com';
 DELETE FROM "Flights" WHERE "FlightNumber" IN ('ZZ 9901', 'ZZ 9902', 'ZZ 9904', 'ZZ 9907');
 DELETE FROM "PriceHistory" WHERE "FlightNumber" IN ('ZZ 9904', 'ZZ 9907');
 ```
+
+## Flutter testleri ve emülatör denemesi (elle eklendi)
+
+Bu bölümü `smoke-test.ps1` üretmez; betik yeniden çalıştırılırsa silinir. Yukarıdaki duman testi sonucu 19.12.2026 tarihlidir ve bu değişiklikte yeniden çalıştırılmamıştır.
+
+| Tarih | Commit | Kontrol | Sonuç |
+|---|---|---|---|
+| 27.12.2026 | `f554ac1` | `flutter test` (`mobile/`) | 26/26 geçti |
+| 27.12.2026 | `f554ac1` | Emülatör denemesi (Pixel_8; elle, adb ile; otomatik test değil) | "Yeni bildirim var" alarm kontrolünden yaklaşık 7,6 sn sonra göründü; tekrar kontrolde yinelenmedi |
