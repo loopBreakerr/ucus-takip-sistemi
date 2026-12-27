@@ -33,11 +33,11 @@ Plan belgesi web odaklıdır; mobil uygulama ve fiyat alarmı proje kapsam belge
 | Uçuş arama (SerpApi) | Uygulandı | Varsayılan sağlayıcı simüledir; SerpApi ayarla açılır (bölüm 7) |
 | Hesap, giriş ve roller | Uygulandı | Web (çerez) ve API (JWT) |
 | Kişisel uçuş listesi | Uygulandı | Web, API ve mobil |
-| Canlı harita ve çağrı koduyla arama (ADSB.lol) | Uygulandı | Web ve mobil |
+| Canlı harita ve çağrı koduyla arama (ADSB.lol) | Kısmen | Canlı harita web ve mobilde; elle çağrı kodu araması yalnızca web'de (mobilde kayıtlı seferden canlı takip var) |
 | Kaydedilen seferin hava aracıyla eşleştirilip canlı takibi | Kısmen | Eşleştirme yalnızca sefer numarasından türetilen çağrı koduyla yapılır (bölüm 12) |
 | Fiyat alarmı: kullanıcı rota, tarih ve hedef fiyat belirler; sistem günde bir kez fiyatı kontrol eder | Kısmen | Rota ve tarih, alarmın bağlandığı listedeki **seferin** bilgisinden gelir; günlük kontrol vardır. Kullanıcı hikâyesindeki "hedef fiyat veya fiyat düşüşü" ifadesinden yalnızca "hedef fiyat" türü uygulanmıştır |
 | Bildirim (uygulama içi, web ve mobil) | Uygulandı | Mobilde telefona anlık bildirim (Firebase Cloud Messaging) depoda yok; kapsam belgesinde "zamana bağlı olarak eklenecektir" denmişti |
-| Fiyat geçmişi (kaydedilir ve rota için gösterilir) | Kısmen | Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; kullanıcıya yalnızca alarmlı seferin "son fiyatı" gösteriliyor, rota için geçmiş ekranı/uç noktası yok |
+| Fiyat geçmişi (kaydedilir ve rota için gösterilir) | Kısmen | Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; kullanıcıya yalnızca web'de alarmlı seferin "son fiyatı" gösteriliyor (mobilde gösterilmiyor), rota için geçmiş ekranı/uç noktası yok |
 | Yönetici: kullanıcı yönetimi | Kısmen | Kullanıcı ve rol **listesi** ile SerpApi kullanım göstergesi var; kullanıcıyı düzenleme/silme yok. Ek olarak alarm kontrolü ve sahte fiyat araçları eklendi |
 
 **Kapsam dışı (kapsam belgesine göre):** bilet satın alma ve rezervasyon; iOS anlık bildirimi.
@@ -58,7 +58,7 @@ Yığın tercihlerinin gerekçesi depoda ayrıca yazılı değildir; aşağıdak
 | Swashbuckle (Swagger UI) | 10.3.1 | API (yalnızca Development) | Uç noktaları denemek ve belgelemek için; "Bearer" şeması tanımlı |
 | SerpApi (Google Flights) | — | Uçuş arama ve fiyat | Ücretsiz plan ayda 250 istek verir (`kapsam.md` bölüm 8); bu yüzden önbellek, kota ve simüle yedek eklendi |
 | ADSB.lol | `v2/point`, `v2/callsign` uçları | Canlı uçak konumu | Anahtarsız, açık ADS-B verisi; yalnızca IP başına günlük sınır var (bölüm 7) |
-| Flutter / Dart | Flutter 3.50.2, Dart 3.14.2 ile denendi (`pubspec.yaml`: `sdk: ^3.13.5`) | `mobile/` (yalnızca Android; depoda `ios/` klasörü yok) | Tek kod tabanı; paketler: `http`, `flutter_secure_storage`, `flutter_map`, `latlong2`, `url_launcher` |
+| Flutter / Dart | Flutter 3.50.2 (Dart 3.14.2) ve 3.47.6 (Dart 3.13.5) ile denendi (`pubspec.yaml`: `sdk: ^3.13.5`) | `mobile/` (hedef Android; `ios/` yok, `web/` klasörü yalnızca tarayıcı önizlemesi için) | Tek kod tabanı; paketler: `http`, `flutter_secure_storage`, `flutter_map`, `latlong2`, `url_launcher` |
 | Leaflet + OpenStreetMap | Leaflet 1.9.4 (unpkg CDN'den) | Web canlı harita | Bağımlılıksız, hafif harita kütüphanesi; mobilde karşılığı `flutter_map` |
 | Bootstrap, jQuery, jQuery Validation | Bootstrap 5.3.3, jQuery 3.7.1, jQuery Validation 1.21.0 (`web/wwwroot/lib` dosya başlıklarından) | Web arayüzü ve form doğrulama | MVC şablonuyla gelen varsayılan arayüz kitleri |
 
@@ -230,7 +230,7 @@ Plandaki 4 tablodan gerçek şemaya farklar:
 Kilitleme için Identity'nin varsayılan kuralı kullanılır; depoda özel bir kilit ayarı yoktur: **5 hatalı denemede hesap 5 dakika kilitlenir**, doğru giriş sayacı sıfırlar. Kilit web ve API için ortaktır (aynı kullanıcı kaydı):
 
 - API: 5. hatalı deneme dâhil kilit **423 Locked** döner; kilitliyken doğru parola da reddedilir ve parola denenmez.
-- Web: giriş sayfasında "Hesap geçici olarak kilitlendi" iletisi; mobil de bu iletiyi gösterir (`8d30f33`).
+- Web: giriş sayfasında "Hesap geçici olarak kilitlendi" iletisi; mobil, API'nin 423 iletisini ("… Hesap geçici olarak kilitlendi …") gösterir ve sonuna "Kilit 5 dakika sürer." ekler (`8d30f33`).
 - Duman testi (#160–175): API'de kilitlenen hesap web'de, web'de kilitlenen hesap API'de de kilitli; sayaç doğru girişte sıfırlanır; var olmayan e-postayla denemeler 401 döner.
 
 > Deneme sayısı duman testiyle doğrulandı: 5. hatalı deneme 423 verdi (#162). 5 dakikalık süre kod incelemesine göre Identity'nin varsayılan değeridir; elle denenmedi.
@@ -315,7 +315,7 @@ Uç nokta başına ayrıntılı örnek istek/yanıtlar Swagger arayüzünde ve `
 - **Kaynak:** [ADSB.lol](https://www.adsb.lol/) (erişim tarihi: 19 Aralık 2026).
 - **Kullanılan uçlar:** `v2/point/{lat}/{lon}/{dist}` (çevredeki uçaklar) ve `v2/callsign/{callsign}`. Konumu ya da kimliği olmayan uçaklar elenir. Alanlar: çağrı kodu, kayıt, tip, konum, irtifa (ft), yer hızı (kt), yön, yerde mi.
 - **Önbellek:** API tarafında bellek içi; çevre sorgusu 30 sn, çağrı kodu sorgusu 10 sn.
-- **Günlük kota ve 429:** ADSB.lol anahtarsız kullanımda IP başına günlük istek sınırı uygular; dolunca 429 döner. API bunu **429** olarak istemciye iletir (varsa `Retry-After` başlığıyla); diğer ADSB.lol hataları **502**'dir. Web haritası 429 alınca otomatik yenilemeyi **5 dakika** durdurur ve "Şimdi dene" düğmesi gösterir; harita normalde 30 sn'de bir, takip modunda 20 sn'de bir (çağrı koduyla) ve 60 sn'de bir (genel görünüm) yenilenir. Sınırın sayısal değeri bu belgede verilmemiştir.
+- **Günlük kota ve 429:** ADSB.lol anahtarsız kullanımda IP başına günlük istek sınırı uygular; dolunca 429 döner. API bunu **429** olarak istemciye iletir (varsa `Retry-After` başlığıyla); diğer ADSB.lol hataları **502**'dir. Web haritası 429 alınca otomatik yenilemeyi **5 dakika** durdurur ve "Şimdi dene" düğmesi gösterir; harita normalde 30 sn'de bir, takip modunda 20 sn'de bir (çağrı koduyla) ve 60 sn'de bir (genel görünüm) yenilenir. Mobil harita normalde 30 sn'de bir, sefer takibinde 20 sn'de bir yenilenir; 429 alınca en az 3 dakika (`Retry-After` daha uzunsa o süre boyunca) istek göndermez, "Şimdi dene" düğmesi yoktur. Sınırın sayısal değeri bu belgede verilmemiştir.
 - **Lisans ve atıf:** harita verisi için web'de "Veri: ADSB.lol (ODbL)" ve "© OpenStreetMap contributors" atfı gösterilir; mobilde ADSB.lol ve OpenStreetMap bağlantıları atıf olarak yer alır (mobildeki etikette "ODbL" ibaresi yoktur). Veri ODbL kapsamındadır, atıf gereklidir.
 
 ### 7.3 IATA → ICAO çağrı kodu eşleştirmesi
@@ -335,7 +335,7 @@ Plan belgesi web odaklıdır; mobil uygulama ve fiyat alarmı proje kapsam belge
 
 ### 8.1 Flutter mobil uygulaması
 
-Android için Flutter uygulaması web ile **aynı API'yi** kullanır (varsayılan adres emülatörde `http://10.0.2.2:5199`; `--dart-define=API_BASE_URL=...` ile değiştirilir). Ekranlar (`mobile/lib/screens`): ana ekran ve alt gezinme, uçuş arama, sefer detayı, canlı harita (mini harita, irtifa göstergesi, çağrı koduyla ve seferle takip), uçuş listem (alarm kurma dâhil), bildirimler, hesap (giriş/kayıt), yönetici alarm araçları. İstemci katmanı: `account`, `aircraft`, `alerts`, `flight`, `user_flights` API istemcileri. JWT `flutter_secure_storage` ile saklanır. Düz HTTP yalnızca debug yapılandırmasında ve yalnızca `10.0.2.2`, `localhost`, `127.0.0.1` için açıktır. Platform: yalnızca Android (`ios/` klasörü yok). Testler: 5 test dosyası, `flutter test` ile 23 test geçti (bölüm 10).
+Android için Flutter uygulaması web ile **aynı API'yi** kullanır (varsayılan adres emülatörde `http://10.0.2.2:5199`; `--dart-define=API_BASE_URL=...` ile değiştirilir). Ekranlar (`mobile/lib/screens`): ana ekran ve alt gezinme, uçuş arama, sefer detayı, canlı harita (mini harita, irtifa göstergesi, kayıtlı seferden canlı takip; çağrı kodu sefer numarasından türetilir, elle arama alanı yoktur), uçuş listem (alarm kurma dâhil), bildirimler (tek tek ya da topluca okundu; alt gezinmedeki okunmamış rozeti uygulama açıkken 30 sn'de bir yenilenir), hesap (giriş/kayıt), yönetici için kullanıcı listesi ve alarm araçları. İstemci katmanı: `account`, `aircraft`, `alerts`, `flight`, `user_flights` API istemcileri. JWT `flutter_secure_storage` ile saklanır. Düz HTTP yalnızca debug yapılandırmasında ve yalnızca `10.0.2.2`, `localhost`, `127.0.0.1` için açıktır. Hedef platform Android'dir (`ios/` klasörü yok); `web/` klasörü yalnızca geliştirme sırasında tarayıcı önizlemesi içindir. Testler: 5 test dosyası, `flutter test` ile 23 test geçti (bölüm 10).
 
 ### 8.2 Fiyat alarmı ve bildirim sistemi
 
@@ -347,7 +347,7 @@ Kapsam belgesindeki ifade: "Fiyat alarmı: kullanıcı rota, tarih ve hedef fiya
 - Her kontrolde bakılan fiyat `PriceHistory`'ye yazılır; aynı seferi bekleyen alarmlar için fiyat tek kez alınır.
 - Fiyat kaynağı sırasıyla: yönetici sahte fiyatı → (`Alerts:Provider`'a göre) simüle fiyat ya da SerpApi arama önbelleği. Dış servise istek atılmaz.
 - **Yönetici sahte fiyat aracı:** kapsam belgesindeki "simüle sağlayıcıda yöneticinin fiyatı elle değiştirebildiği test işlevi" karşılığıdır; veritabanında (`PriceOverrides`) tutulur ve kaldırılana kadar geçerlidir, arama sonuçlarına da yansır.
-- **Arayüz:** web'de Uçuşlarım sayfasında "Alarm kur", zil ve bildirim sayfası, yönetici "Alarmlar ve sahte fiyat" sayfası; mobilde aynı işlevler. 5 dakikalık demo akışı [demo-senaryosu.md](demo-senaryosu.md) dosyasındadır.
+- **Arayüz:** web'de Uçuşlarım sayfasında "Alarm kur", zil ve bildirim sayfası, yönetici "Alarmlar ve sahte fiyat" sayfası; mobilde alarm kurma/kaldırma, bildirim listesi ve rozeti, yönetici alarm kontrolü ve sahte fiyat (alarmlı seferin son fiyatı mobilde gösterilmez). 5 dakikalık demo akışı [demo-senaryosu.md](demo-senaryosu.md) dosyasındadır.
 - **Bildirim türü:** yalnızca uygulama içi bildirim vardır. Kapsam belgesinde "zamana bağlı olarak eklenecektir" denen Firebase Cloud Messaging (telefona anlık bildirim) depoda yoktur.
 
 ---
@@ -422,7 +422,7 @@ Betik çalışan API ve web'e karşı HTTP istekleri atar, sonuçları `docs/tes
 
 Ayrıntılı adımlar, gizli ayar tabloları ve sık karşılaşılan hatalar için **[kurulum.md](kurulum.md)** dosyasına bakın. Özet:
 
-1. **Gereksinimler:** Git, .NET SDK 10.0.x, PostgreSQL (18.6 ile denendi), `dotnet-ef` 10.x; mobil için Flutter 3.50.2 ve Android Studio/SDK.
+1. **Gereksinimler:** Git, .NET SDK 10.0.x, PostgreSQL (18.6 ile denendi), `dotnet-ef` 10.x; mobil için Flutter 3.50.2 (3.47.6 ile de denendi) ve Android Studio/SDK.
 2. **Gizli ayarlar** (`dotnet user-secrets`, api ve web için ayrı): `ConnectionStrings:Default` (ikisinde de), `Jwt:Key` (≥32 bayt), `Admin:Email`/`Admin:Password`; isteğe bağlı `Flights:*`, `SerpApi:Key`, `Alerts:*`, web için `ApiBaseUrl`.
 3. **Veritabanı:** `dotnet ef database update --project data --startup-project api` (rol `CREATEDB` yetkisine sahipse veritabanını da oluşturur). Roller ve yönetici hesabı API açılışında oluşur.
 4. **Çalıştırma:** API (`https` profili, 7114) → web (`https` profili, 7107). Mobil için API `http` profiliyle (5199) başlatılır, emülatör `10.0.2.2:5199` adresini kullanır; web `ApiBaseUrl` ayarı `http://localhost:5199` yapılır.
@@ -448,7 +448,7 @@ Temiz kurulum denetiminde bulunan eksikler: README'deki kurulum bölümü boştu
 1. **Harf ekli çağrı kodları.** Sefer numarasından türetilen çağrı kodu (`TK1865` → `THY1865`) gerçek çağrı koduyla her zaman tutmaz; `THY92A` gibi harfli kodlar bu yolla bulunamaz ve havada olsa bile 404 döner. Bu eşleştirme kapsam dışı bırakılmıştır (kod yorumları ve `by-flight` uç noktası belgesi).
 2. **Takipte tarihin yok sayılması.** `by-flight` ve web/mobil "Canlı takip et" yalnızca sefer numarasını gönderir; seferin tarihi kullanılmaz. Aynı sefer numarasıyla şu an havada olan uçak, listedeki seferin tarihi başka bir gün olsa bile bulunur ve gösterilir. (Kod: `AircraftController.ByFlight` tarih parametresi almaz.) Canlı konum yalnızca **havadaki** uçaklar için vardır.
 3. **Paralel girişte kilit aşımı.** API girişi, hesabın kilitli olup olmadığını okuyup parolayı denedikten sonra hatalı deneme sayacını ayrı bir adımda artırır (`AccessFailedAsync`); bu adımlar tek işlem içinde atomik değildir. Aynı hesaba aynı anda gelen çok sayıda hatalı istek sayacı gerçek deneme sayısından az artırabilir ve beş denemeyi aşabilir (kod incelemesine göre). Bu, kod incelemesine göre yazılmıştır; elle denenmedi. Duman testi yalnızca ardışık denemeleri sınar.
-4. **ADSB.lol günlük kotası.** Anahtarsız kullanımda IP başına günlük istek sınırı vardır; dolunca harita ve takip 429 verir. Önlemler: sunucu tarafı 30/10 sn önbellek, seyrek yenileme, 429'da 5 dk mola ve "Şimdi dene".
+4. **ADSB.lol günlük kotası.** Anahtarsız kullanımda IP başına günlük istek sınırı vardır; dolunca harita ve takip 429 verir. Önlemler: sunucu tarafı 30/10 sn önbellek, seyrek yenileme, 429'da web'de 5 dk mola ve "Şimdi dene", mobilde en az 3 dk mola.
 5. **Simüle fiyatlar.** Varsayılan sağlayıcı gerçek fiyat vermez; sonuçlar "simüle" rozetiyle işaretlenir. SerpApi kotası (ayda 200/250) dolunca da simüleye düşülür. Alarm kontrolü her zaman simüle fiyat, yönetici sahte fiyatı ya da SerpApi **önbelleği** kullanır; gerçek zamanlı SerpApi fiyatı kullanmaz.
 6. **Fiyat ve alarm kapsamı.** Alarm yalnızca hedef fiyat türündedir ve yalnızca USD cinsindendir; "fiyat düşüşü" türü ve rota fiyat geçmişi ekranı yoktur. Tek aktarmasız seferler alınır.
 7. **Saat dilimi.** Kalkış/varış saatleri havalimanı yerel saati olarak (saat dilimi bilgisi olmadan) saklanır; "kalkışı geçti" kontrolü sunucunun yerel saatiyle yapılır.
