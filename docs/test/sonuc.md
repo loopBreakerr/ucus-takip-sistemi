@@ -2,12 +2,10 @@
 
 Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 
-- Tarih: 19.12.2026 11:21
-- Test edilen sürüm (commit): 4b84781
-- Çalıştırılan kod: 4b84781 üzerine, bu NuGet 10.0.16 güncellemesini içeren sürüm. Deponun temiz bir klonunda ve ayrı bir veritabanıyla (`ucustakip_nuget_testi`) çalıştırıldı; gerçek veritabanına dokunulmadı.
-- API: https://localhost:7114
-- Web: https://localhost:7107
-- Not: http://localhost:5199 isteği https://localhost:7114 adresine yönlendirildi (307); testler bu adreste yapıldı.
+- Tarih: 27.12.2026 15:47
+- Test edilen sürüm (commit): 319c7ed
+- API: http://localhost:5299
+- Web: https://localhost:7207
 - **Toplam 177 kontrol: 177 PASS, 0 FAIL, 0 SKIP.**
 
 | No | Bölüm | Kontrol | Beklenen | Gelen | Sonuç |
@@ -194,11 +192,11 @@ Bu dosya `smoke-test.ps1` tarafından üretilir; elle düzenlemeyin.
 
 Uçuş listesi kayıtlarını betik siler. Kullanıcı silen bir uç nokta olmadığından şu hesaplar veritabanında kalır:
 
-- smoke-20261219-112146-a@example.com
-- smoke-20261219-112146-b@example.com
-- smoke-20261219-112146-kilit@example.com
-- smoke-20261219-112146-webkilit@example.com
-- smoke-20261219-112146-sayac@example.com
+- smoke-20261227-154747-a@example.com
+- smoke-20261227-154747-b@example.com
+- smoke-20261227-154747-kilit@example.com
+- smoke-20261227-154747-webkilit@example.com
+- smoke-20261227-154747-sayac@example.com
 
 pgAdmin'de önce kontrol edip sonra silmek için (rol bağlantıları kendiliğinden silinir):
 
@@ -212,9 +210,15 @@ DELETE FROM "PriceHistory" WHERE "FlightNumber" IN ('ZZ 9904', 'ZZ 9907');
 
 ## Flutter testleri ve emülatör denemesi (elle eklendi)
 
-Bu bölümü `smoke-test.ps1` üretmez; betik yeniden çalıştırılırsa silinir. Yukarıdaki duman testi sonucu 19.12.2026 tarihlidir ve bu değişiklikte yeniden çalıştırılmamıştır.
+Bu bölümü `smoke-test.ps1` üretmez; betik yeniden çalıştırılırsa silinir.
+
+Yukarıdaki duman testi 27.12.2026'da `319c7ed` commit'inin temiz bir klonunda, geçici ve ayrı bir veritabanıyla (5299/7207 portları) çalıştırıldı; veritabanı testten sonra silindiği için "Test verisi temizliği" bölümündeki SQL'i çalıştırmak gerekmez.
 
 | Tarih | Commit | Kontrol | Sonuç |
 |---|---|---|---|
-| 27.12.2026 | `f554ac1` | `flutter test` (`mobile/`) | 26/26 geçti |
+| 27.12.2026 | `319c7ed` | `dotnet build UcusTakip.sln` (temiz klon) | 0 uyarı, 0 hata |
+| 27.12.2026 | `319c7ed` | `flutter test` (`mobile/`) | 32/32 geçti |
+| 27.12.2026 | `319c7ed` | `flutter analyze` (`mobile/`) | hata yok, 16 bilgi düzeyi uyarı |
 | 27.12.2026 | `f554ac1` | Emülatör denemesi (Pixel_8; elle, adb ile; otomatik test değil) | "Yeni bildirim var" alarm kontrolünden yaklaşık 7,6 sn sonra göründü; tekrar kontrolde yinelenmedi |
+| 27.12.2026 | `319c7ed` | Emülatör denemesi: son fiyat | Kontrolden önce "Henüz kontrol edilmedi", sonra web'dekiyle aynı "Son fiyat: … USD (tarih)" metni |
+| 27.12.2026 | `319c7ed` | Emülatör denemesi: çağrı kodu araması | Havadaki bir uçak bulundu; olmayan kodda "Bulunamadı"; boş girdide uyarı |
