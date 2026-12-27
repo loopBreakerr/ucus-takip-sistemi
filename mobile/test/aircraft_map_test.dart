@@ -533,6 +533,7 @@ void main() {
       await tester.pump(const Duration(minutes: 9));
       expect(searches, hasLength(1));
       await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(minutes: 1));
     });
   });
 }

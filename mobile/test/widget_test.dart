@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,8 +10,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ucus_takip_mobile/models/airport_coordinates.dart';
+import 'package:ucus_takip_mobile/models/flight_search_response.dart'
+    show displayDate;
 import 'package:ucus_takip_mobile/screens/home_screen.dart';
 import 'package:ucus_takip_mobile/services/aircraft_api_client.dart';
+import 'package:ucus_takip_mobile/services/alerts_api_client.dart';
 import 'package:ucus_takip_mobile/services/flight_api_client.dart';
 import 'package:ucus_takip_mobile/services/user_flights_api_client.dart';
 
@@ -26,21 +30,34 @@ class _TestTiles extends TileProvider {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() async {
-    expect(await airportCoordinates('FCO'), const LatLng(41.8045, 12.2520));
-  });
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  Future<void> openTab(WidgetTester tester, String label) async {
+    await tester.tap(find.widgetWithText(NavigationDestination, label));
+    await tester.pumpAndSettle();
+  }
 
   Future<void> openFlights(
     WidgetTester tester,
     FlightApiClient api, {
     List<Uri>? mapRequests,
     UserFlightsApiClient? userFlightsApi,
+    bool openBooking = true,
+    List<Map<String, Object?>> radarAircraft = const [],
   }) async {
+    final alertsApi = AlertsApiClient(
+      client: MockClient((_) async => http.Response('{"count":0}', 200)),
+    );
+    addTearDown(alertsApi.close);
     final aircraftApi = AircraftApiClient(
       client: MockClient((request) async {
         mapRequests?.add(request.url);
         return http.Response(
-          '{"count":0,"fetchedAt":"2026-12-02T12:00:00Z","aircraft":[]}',
+          jsonEncode({
+            'count': radarAircraft.length,
+            'fetchedAt': '2026-12-02T12:00:00Z',
+            'aircraft': radarAircraft,
+          }),
           200,
         );
       }),
@@ -48,19 +65,26 @@ void main() {
     addTearDown(aircraftApi.close);
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('tr'),
+        supportedLocales: const [Locale('tr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: HomeScreen(
           api: api,
           aircraftApi: aircraftApi,
+          alertsApi: alertsApi,
           userFlightsApi: userFlightsApi,
           tileProvider: _TestTiles(),
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    if (openBooking) await openTab(tester, 'Bilet Ara');
   }
 
   Future<void> search(WidgetTester tester) async {
     final button = find.byKey(const Key('searchButton'));
     await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pump();
   }
@@ -123,13 +147,62 @@ void main() {
       expect(find.text('2 sa 50 dk'), findsOneWidget);
       expect(find.text('250.50 USD'), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(detailsButton, findsOneWidget);
       expect(calls, 1);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Updates the selected date on the separate booking tab', (
+    tester,
+  ) async {
+    final api = FlightApiClient(
+      client: MockClient((_) async => throw StateError('Unexpected search')),
+    );
+    addTearDown(api.close);
+    await openFlights(tester, api);
+    await tester.pumpAndSettle();
+
+    final from = find.byKey(const Key('fromField'));
+    final to = find.byKey(const Key('toField'));
+    expect(find.byType(FlutterMap), findsNothing);
+    await tester.tap(find.byTooltip('Kalkış ve varışı değiştir'));
+    expect(tester.widget<TextFormField>(from).controller!.text, 'FCO');
+    expect(tester.widget<TextFormField>(to).controller!.text, 'IST');
+
+    final dateButton = find.byKey(const Key('dateField'));
+    await tester.ensureVisible(dateButton);
+    await tester.pumpAndSettle();
+    await tester.tap(dateButton);
+    await tester.pumpAndSettle();
+    final picker = find.byType(DatePickerDialog);
+    expect(picker, findsOneWidget);
+    final initialDate = tester.widget<DatePickerDialog>(picker).initialDate!;
+    expect(find.text('Uçuş tarihini seç'), findsOneWidget);
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
+    expect(find.text(displayDate(initialDate)), findsOneWidget);
+
+    await tester.tap(dateButton);
+    await tester.pumpAndSettle();
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (today.month != initialDate.month) {
+      final context = tester.element(picker);
+      final previousMonth = MaterialLocalizations.of(context)
+          .previousMonthTooltip;
+      await tester.tap(find.byTooltip(previousMonth));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(
+      find.descendant(of: picker, matching: find.text('${today.day}')),
+    );
+    await tester.tap(find.text('Seç'));
+    await tester.pumpAndSettle();
+    expect(picker, findsNothing);
+    expect(find.text(displayDate(today)), findsOneWidget);
+  });
 
   testWidgets('Validates same-airport search without calling API', (
     tester,
@@ -175,6 +248,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rota hatasi'), findsOneWidget);
     await tester.ensureVisible(find.text('Tekrar dene'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tekrar dene'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Sefer bulunamadı.'), findsOneWidget);
@@ -182,61 +256,126 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Shows Istanbul, focuses the departure airport and expands it', (
+  testWidgets('Radar expands in place and shows a guest prompt for aircraft', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final mapRequests = <Uri>[];
     final api = FlightApiClient(
-      client: MockClient((request) async {
-        final query = request.url.queryParameters;
-        return http.Response(
-          jsonEncode({
-            ...searchFixture(empty: true),
-            'from': query['from'],
-            'to': query['to'],
-          }),
-          200,
-        );
-      }),
+      client: MockClient(
+        (_) async => throw StateError('Unexpected ticket search'),
+      ),
     );
     addTearDown(api.close);
-    await openFlights(tester, api, mapRequests: mapRequests);
-    await tester.pumpAndSettle();
-    FlutterMap visibleMap() => tester.widget(find.byType(FlutterMap));
-    expect(visibleMap().options.initialCenter, istanbulMapCenter);
-    expect(find.text('İstanbul çevresi'), findsOneWidget);
-    expect(find.text('Alçak'), findsOneWidget);
+    await openFlights(
+      tester,
+      api,
+      mapRequests: mapRequests,
+      openBooking: false,
+      radarAircraft: [
+        {
+          'hex': 'abc123',
+          'callsign': 'THY123',
+          'latitude': 41.32,
+          'longitude': 28.95,
+          'onGround': false,
+        },
+        {
+          'hex': 'abc456',
+          'callsign': 'THY456',
+          'latitude': 41.02,
+          'longitude': 28.76,
+          'onGround': false,
+        },
+      ],
+    );
 
-    await tester.enterText(find.byKey(const Key('fromField')), 'fco');
-    await tester.enterText(find.byKey(const Key('toField')), 'ist');
-    await search(tester);
+    final map = find.byType(FlutterMap);
+    final initialHeight = tester.getSize(map).height;
+    expect(
+      tester.widget<FlutterMap>(map).options.initialCenter,
+      istanbulMapCenter,
+    );
+    expect(find.byKey(const Key('searchButton')), findsNothing);
+    expect(find.byKey(const Key('radarSearchField')), findsOneWidget);
+    await tester.tap(find.byTooltip('Haritayı genişlet'));
     await tester.pumpAndSettle();
-    const rome = LatLng(41.8045, 12.2520);
-    expect(visibleMap().options.initialCenter, rome);
-    expect(mapRequests.last.queryParameters['lon'], '12.2520');
-    expect(find.text('FCO çevresi'), findsOneWidget);
+    expect(tester.getSize(map).height, greaterThan(initialHeight));
+    expect(
+      tester.widget<FlutterMap>(map).mapController!.camera.zoom,
+      lessThan(8),
+    );
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    expect(mapRequests.length, greaterThan(1));
+    await tester.tap(find.byTooltip('Haritayı küçült'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(map).height, initialHeight);
 
-    final expand = find.byKey(const Key('expandAircraftMap'));
-    await tester.ensureVisible(expand);
-    await tester.tap(expand);
+    final otherPlane = find.byKey(const ValueKey('abc456'));
+    await tester.tap(otherPlane);
     await tester.pumpAndSettle();
-    expect(visibleMap().options.initialCenter, rome);
-    final calls = mapRequests.length;
-    await tester.pump(const Duration(seconds: 30));
-    await tester.pump();
-    expect(mapRequests.length, calls + 1);
-
-    await tester.pageBack();
+    expect(find.text('THY456'), findsWidgets);
+    expect(find.textContaining('takip etmek için giriş'), findsOneWidget);
+    await tester.ensureVisible(find.text('Giriş yap'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('fromField')), 'zzz');
-    await search(tester);
+    await tester.tap(find.text('Giriş yap'));
     await tester.pumpAndSettle();
-    expect(visibleMap().options.initialCenter, rome);
-    expect(find.text('ZZZ için harita konumu bulunamadı.'), findsOneWidget);
+    expect(find.text('Tekrar hoş geldin'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Bottom tabs keep the search and pause its map while hidden', (
+  testWidgets('Searches the radar and follows an aircraft after sign-in', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({'account_session': 'session'});
+    final api = FlightApiClient(
+      client: MockClient(
+        (_) async => throw StateError('Unexpected ticket search'),
+      ),
+    );
+    addTearDown(api.close);
+    final plane = <String, Object?>{
+      'hex': 'abc123',
+      'callsign': 'THY123',
+      'latitude': 41.32,
+      'longitude': 28.95,
+      'onGround': false,
+    };
+    await openFlights(tester, api, openBooking: false, radarAircraft: [plane]);
+
+    await tester.enterText(find.byKey(const Key('radarSearchField')), 'thy123');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    final map = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
+    expect(map.camera.center, const LatLng(41.32, 28.95));
+    final follow = find.text('Uçağı takip et');
+    await tester.ensureVisible(follow);
+    await tester.pumpAndSettle();
+    await tester.tap(follow);
+    await tester.pumpAndSettle();
+    expect(find.text('Takibi durdur'), findsOneWidget);
+
+    plane['longitude'] = 29.12;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(map.camera.center, const LatLng(41.32, 29.12));
+
+    await tester.tap(find.text('Takibi durdur'));
+    await tester.pumpAndSettle();
+    plane['longitude'] = 29.25;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(map.camera.center, const LatLng(41.32, 29.12));
+  });
+
+  testWidgets('Bottom tabs keep searches and pause the radar while hidden', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 800);
@@ -277,27 +416,22 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
 
-    Future<void> openTab(String label) async {
-      await tester.tap(find.widgetWithText(NavigationDestination, label));
-      await tester.pumpAndSettle();
-    }
-
-    await openTab('Uçuşlarım');
+    await openTab(tester, 'Uçuşlarım');
     expect(find.text('Uçuşların için giriş yap.'), findsOneWidget);
     expect(listCalls, 0);
     final mapCalls = mapRequests.length;
     await tester.tap(find.text('Giriş yap'));
     await tester.pumpAndSettle();
     expect(find.text('Tekrar hoş geldin'), findsOneWidget);
-    expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-      3,
-    );
     await tester.pump(const Duration(seconds: 60));
     expect(mapRequests, hasLength(mapCalls));
 
     token = 'session';
-    await openTab('Uçuşlarım');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Bilet Ara');
+    expect(emptyResult.hitTestable(), findsOneWidget);
+    await openTab(tester, 'Uçuşlarım');
     expect(find.textContaining('Listen boş.'), findsOneWidget);
     expect(listCalls, 1);
     await tester.binding.handlePopRoute();
@@ -306,7 +440,7 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       0,
     );
-    expect(emptyResult.hitTestable(), findsOneWidget);
+    expect(find.byType(FlutterMap), findsOneWidget);
     expect(mapRequests, hasLength(mapCalls + 1));
   });
 }

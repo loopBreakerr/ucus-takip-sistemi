@@ -2,13 +2,17 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/airport_coordinates.dart';
 import '../models/nearby_aircraft.dart';
+import '../services/account_api_client.dart';
 import '../services/aircraft_api_client.dart';
+import '../theme/sky_palette.dart';
+import 'radar_dashboard.dart';
 
 enum _AircraftAltitude {
   low('Alçak', Color(0xFFE8590C), '5.000 ft altı'),
@@ -37,15 +41,15 @@ class AircraftMapScreen extends StatefulWidget {
     this.center = istanbulMapCenter,
     this.api,
     this.tileProvider,
-  }) : onExpand = null,
+  }) : onOpenAccount = null,
        flightNumber = null,
        active = true;
 
-  const AircraftMapScreen.preview({
+  const AircraftMapScreen.radar({
     super.key,
-    required this.center,
-    required VoidCallback this.onExpand,
     required this.active,
+    required VoidCallback this.onOpenAccount,
+    this.center = istanbulMapCenter,
     this.api,
     this.tileProvider,
   }) : flightNumber = null;
@@ -56,11 +60,11 @@ class AircraftMapScreen extends StatefulWidget {
     this.center = istanbulMapCenter,
     this.api,
     this.tileProvider,
-  }) : onExpand = null,
+  }) : onOpenAccount = null,
        active = true;
 
   final LatLng center;
-  final VoidCallback? onExpand;
+  final VoidCallback? onOpenAccount;
   final bool active;
   final String? flightNumber;
   final AircraftApiClient? api;
@@ -76,9 +80,19 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   static const _movementDelay = Duration(milliseconds: 600);
 
   final _map = MapController();
+  final _radarSearch = TextEditingController();
   final _searchInput = TextEditingController();
   bool _searching = false;
   String? _searchMessage;
+  final _aircraftPanelKey = GlobalKey();
+  Completer<void>? _searchRequest;
+  NearbyAircraft? _selectedAircraft;
+  String? _searchError;
+  int _sessionCheck = 0;
+  bool _signedIn = false;
+  bool _following = false;
+  bool _expanded = false;
+  bool _selectionIsStale = false;
   late final AircraftApiClient _api = widget.api ?? AircraftApiClient();
   late final TileLayer _tiles = TileLayer(
     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -96,15 +110,18 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   bool _mapReady = false;
   bool _suspended = false;
   bool _loading = true;
-  bool get _isPreview => widget.onExpand != null;
+  bool get _isRadar => widget.onOpenAccount != null;
   bool get _isTracking => widget.flightNumber != null;
-  // Elle arama yalnızca tam ekran haritada; önizleme ve sefer takibinde yok.
-  bool get _canSearch => !_isPreview && !_isTracking;
+  bool get _canSearch => !_isRadar && !_isTracking;
   bool get _canLoad => mounted && _mapReady && !_suspended && widget.active;
 
   @override
   void initState() {
     super.initState();
+    if (_isRadar) {
+      AccountApiClient.sessionChanges.addListener(_readSession);
+      _readSession();
+    }
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
     _suspended =
         lifecycleState != null && lifecycleState != AppLifecycleState.resumed;
@@ -115,6 +132,7 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
         _suspended = suspended;
         if (suspended) {
           _cancelLoad();
+          _cancelSearch();
         } else {
           _load();
         }
@@ -130,15 +148,19 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     } else {
       _cancelLoad();
+      _cancelSearch();
     }
   }
 
   @override
   void dispose() {
+    if (_isRadar) AccountApiClient.sessionChanges.removeListener(_readSession);
     _cancelLoad();
+    _cancelSearch();
+    _radarSearch.dispose();
+    _searchInput.dispose();
     _lifecycle.dispose();
     _map.dispose();
-    _searchInput.dispose();
     if (widget.api == null) _api.close();
     super.dispose();
   }
@@ -147,6 +169,186 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
     _nextLoad?.cancel();
     _request?.complete();
     _request = null;
+  }
+
+  Future<void> _readSession() async {
+    final check = ++_sessionCheck;
+    String? token;
+    try {
+      token = await AccountApiClient.readSessionToken();
+    } on PlatformException {
+      // Unavailable session storage leaves the radar in guest mode.
+    } on MissingPluginException {
+      // Session storage is unavailable on this platform.
+    }
+    if (!mounted || _sessionCheck != check) return;
+    setState(() {
+      _signedIn = token != null;
+      if (!_signedIn) _following = false;
+    });
+  }
+
+  void _cancelSearch() {
+    _searchRequest?.complete();
+    _searchRequest = null;
+  }
+
+  Future<void> _searchRadar(String input) async {
+    final code = _normalizeCallsign(input);
+    _cancelSearch();
+    if (!RegExp(r'^[A-Z0-9]{2,8}$').hasMatch(code)) {
+      setState(() => _searchError = 'Bir uçuş numarası veya çağrı kodu gir.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    _radarSearch.text = code;
+    final local = _result?.aircraft
+        .where(
+          (aircraft) => [
+            aircraft.callsign,
+            aircraft.registration,
+            aircraft.hex,
+          ].any((value) => value?.toUpperCase() == code),
+        )
+        .firstOrNull;
+    if (local != null) {
+      _selectAircraft(local);
+      _centerRadar();
+      return;
+    }
+
+    final request = Completer<void>();
+    setState(() {
+      _searchRequest = request;
+      _searchError = null;
+    });
+    try {
+      final aircraft = await _lookupRadarAircraft(code, request);
+      if (!mounted || _searchRequest != request) return;
+      _selectAircraft(aircraft);
+      _centerRadar();
+    } on AircraftApiException catch (error) {
+      if (!mounted || _searchRequest != request) return;
+      setState(() => _searchError = _errorMessage(error));
+    } finally {
+      if (mounted && _searchRequest == request) {
+        setState(() => _searchRequest = null);
+      }
+    }
+  }
+
+  Future<NearbyAircraft> _lookupRadarAircraft(
+    String code,
+    Completer<void> request,
+  ) async {
+    if (RegExp(r'^[A-Z0-9]{2}[0-9]{1,4}$').hasMatch(code)) {
+      try {
+        return (await _api.byFlight(
+          code,
+          abortTrigger: request.future,
+        )).aircraft;
+      } on AircraftApiException catch (error) {
+        if (_searchRequest != request ||
+            (error.statusCode != 400 && error.statusCode != 404)) {
+          rethrow;
+        }
+      }
+    }
+    return _api.byCallsign(code, abortTrigger: request.future);
+  }
+
+  LatLng _aircraftPosition(NearbyAircraft aircraft) =>
+      LatLng(aircraft.latitude, aircraft.longitude);
+
+  void _selectAircraft(NearbyAircraft aircraft) {
+    setState(() {
+      if (_selectedAircraft?.hex != aircraft.hex) _following = false;
+      _selectedAircraft = aircraft;
+      _selectionIsStale = false;
+      _searchError = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final panelContext = _aircraftPanelKey.currentContext;
+      if (!mounted || !widget.active || panelContext == null) return;
+      Scrollable.ensureVisible(
+        panelContext,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: MediaQuery.disableAnimationsOf(panelContext)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  void _centerRadar() {
+    if (!_mapReady) return;
+    final selected = _selectedAircraft;
+    _map.move(
+      selected == null ? widget.center : _aircraftPosition(selected),
+      _map.camera.zoom,
+    );
+  }
+
+  void _toggleRadarSize() {
+    setState(() => _expanded = !_expanded);
+    if (!_mapReady) return;
+    final camera = _map.camera;
+    final zoom = (camera.zoom + (_expanded ? -0.6 : 0.6)).clamp(5.0, 19.0);
+    _map.move(camera.center, zoom);
+    if (_following) _onPositionChanged(_map.camera, false);
+  }
+
+  void _toggleFollow() {
+    if (!_signedIn || _selectedAircraft == null) return;
+    setState(() => _following = !_following);
+    if (_following) _centerRadar();
+  }
+
+  NearbyAircraft? _closestVisibleAircraft(List<NearbyAircraft> aircraft) {
+    final camera = _map.camera;
+    final bounds = camera.visibleBounds;
+    const distance = Distance();
+    NearbyAircraft? closest;
+    var closestDistance = double.infinity;
+    for (final candidate in aircraft) {
+      final position = _aircraftPosition(candidate);
+      if (candidate.onGround || !bounds.contains(position)) continue;
+      final meters = distance(camera.center, position);
+      if (meters < closestDistance) {
+        closest = candidate;
+        closestDistance = meters;
+      }
+    }
+    return closest ??
+        aircraft
+            .where((candidate) => bounds.contains(_aircraftPosition(candidate)))
+            .firstOrNull;
+  }
+
+  void _applyNearby(NearbyAircraftResponse result) {
+    final selection = _selectedAircraft;
+    final NearbyAircraft? updated;
+    if (!_isRadar) {
+      updated = null;
+    } else if (selection == null) {
+      updated = _closestVisibleAircraft(result.aircraft);
+    } else {
+      updated = result.aircraft
+          .where((aircraft) => aircraft.hex == selection.hex)
+          .firstOrNull;
+    }
+    setState(() {
+      _result = result;
+      _warning = null;
+      if (_isRadar) {
+        _selectedAircraft = updated ?? selection;
+        _selectionIsStale = selection != null && updated == null;
+      }
+    });
+    if (_following && updated != null) {
+      _map.move(_aircraftPosition(updated), _map.camera.zoom);
+    }
   }
 
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
@@ -175,10 +377,7 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
       } else {
         final result = await _loadNearby(request.future);
         if (!mounted || _request != request) return;
-        setState(() {
-          _result = result;
-          _warning = null;
-        });
+        _applyNearby(result);
       }
     } on AircraftApiException catch (error) {
       if (!mounted || _request != request) return;
@@ -358,31 +557,87 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
 
   Marker _marker(NearbyAircraft aircraft) {
     final color = _AircraftAltitude.forAircraft(aircraft).color;
+    final selected = _isRadar && _selectedAircraft?.hex == aircraft.hex;
     final icon = Transform.rotate(
       angle: (aircraft.headingDegrees ?? 0) * math.pi / 180,
-      child: Icon(Icons.flight, size: _isPreview ? 14 : 24),
+      child: Icon(Icons.flight, size: _isRadar ? (selected ? 22 : 15) : 24),
     );
-    return Marker(
-      point: LatLng(aircraft.latitude, aircraft.longitude),
-      width: _isPreview ? 20 : 44,
-      height: _isPreview ? 20 : 44,
-      child: _isPreview
-          ? CircleAvatar(
-              backgroundColor: Colors.white,
-              foregroundColor: color,
-              child: icon,
-            )
-          : IconButton.filled(
+    final point = _aircraftPosition(aircraft);
+    if (_isRadar) {
+      return Marker(
+        point: point,
+        width: selected ? 40 : 28,
+        height: selected ? 40 : 28,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            IconButton.filled(
               key: ValueKey(aircraft.hex),
               tooltip: aircraft.label,
-              onPressed: () => _showDetails(aircraft),
+              onPressed: () => _selectAircraft(aircraft),
+              padding: EdgeInsets.zero,
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: color,
-                side: const BorderSide(color: Colors.black26),
+                side: BorderSide(
+                  color: selected ? const Color(0xFFFBBF24) : SkyPalette.border,
+                  width: selected ? 2.5 : 1,
+                ),
               ),
               icon: icon,
             ),
+            if (selected)
+              Positioned(
+                left: -40,
+                right: -40,
+                bottom: 44,
+                child: IgnorePointer(
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: const ShapeDecoration(
+                        color: SkyPalette.ink,
+                        shape: StadiumBorder(),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          aircraft.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF9CDEFC),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return Marker(
+      point: point,
+      width: 44,
+      height: 44,
+      child: IconButton.filled(
+        key: ValueKey(aircraft.hex),
+        tooltip: aircraft.label,
+        onPressed: () => _showDetails(aircraft),
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: color,
+          side: const BorderSide(color: Colors.black26),
+        ),
+        icon: icon,
+      ),
     );
   }
 
@@ -438,7 +693,6 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
       ].join(' · ');
     }
     if (result == null) return 'Uçak verisi bekleniyor…';
-    if (_isPreview) return '${result.count} uçak';
     final time = result.fetchedAt.toLocal().toIso8601String().substring(11, 19);
     return '${result.count} uçak · $time';
   }
@@ -447,7 +701,16 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
   Widget build(BuildContext context) {
     final result = _result;
     final trackedAircraft = _trackedAircraft;
-    final aircraft = _isTracking ? [?trackedAircraft] : result?.aircraft ?? [];
+    final selection = _selectedAircraft;
+    final nearby = result?.aircraft ?? const <NearbyAircraft>[];
+    final aircraft = _isTracking
+        ? [?trackedAircraft]
+        : _isRadar && selection != null
+        ? [
+            ...nearby.where((aircraft) => aircraft.hex != selection.hex),
+            selection,
+          ]
+        : nearby;
     final hasResult = _isTracking ? trackedAircraft != null : result != null;
     final warning = _warning;
     final colors = Theme.of(context).colorScheme;
@@ -461,34 +724,26 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
             initialZoom: 8,
             minZoom: 5,
             maxZoom: 19,
-            interactionOptions: InteractionOptions(
-              flags: _isPreview
-                  ? InteractiveFlag.none
-                  : InteractiveFlag.all & ~InteractiveFlag.rotate,
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
             onMapReady: () {
               _mapReady = true;
               _load();
             },
-            onPositionChanged: _onPositionChanged,
+            onPositionChanged: (camera, hasGesture) {
+              if (!_following) _onPositionChanged(camera, hasGesture);
+              if (_following && hasGesture) {
+                setState(() => _following = false);
+                _onPositionChanged(camera, hasGesture);
+              }
+            },
           ),
           children: [
             _tiles,
             MarkerLayer(markers: aircraft.map(_marker).toList()),
           ],
         ),
-        if (widget.onExpand case final onExpand?)
-          Positioned.fill(
-            child: Semantics(
-              button: true,
-              label: 'Canlı haritayı tam ekran aç',
-              child: GestureDetector(
-                key: const Key('expandAircraftMap'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onExpand,
-              ),
-            ),
-          ),
         Positioned(
           bottom: 4,
           left: 4,
@@ -508,41 +763,42 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
             ),
           ),
         ),
-        Positioned(
-          top: 8,
-          left: 8,
-          right: 8,
-          child: IgnorePointer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (hasResult || warning == null)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Text(_summary(result)),
+        if (!_isRadar)
+          Positioned(
+            top: 8,
+            left: 8,
+            right: 8,
+            child: IgnorePointer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasResult || warning == null)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Text(_summary(result)),
+                      ),
                     ),
-                  ),
-                if (warning != null)
-                  Card(
-                    color: colors.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          hasResult
-                              ? '$warning Son alınan veriler gösteriliyor.'
-                              : warning,
-                          style: TextStyle(color: colors.onErrorContainer),
+                  if (warning != null)
+                    Card(
+                      color: colors.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            hasResult
+                                ? '$warning Son alınan veriler gösteriliyor.'
+                                : warning,
+                            style: TextStyle(color: colors.onErrorContainer),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
         if (_loading)
           const Positioned(
             top: 0,
@@ -552,20 +808,38 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
           ),
       ],
     );
-    const legend = _AircraftLegend();
+    if (widget.onOpenAccount case final openAccount?) {
+      return RadarDashboard(
+        map: map,
+        aircraftPanelKey: _aircraftPanelKey,
+        searchController: _radarSearch,
+        onSearch: _searchRadar,
+        onExpand: _toggleRadarSize,
+        onCenter: _centerRadar,
+        onOpenAccount: openAccount,
+        onFollow: _toggleFollow,
+        expanded: _expanded,
+        searching: _searchRequest != null,
+        live: result != null && warning == null,
+        signedIn: _signedIn,
+        following: _following,
+        aircraftLegend: const _AircraftLegend(compact: true),
+        selectedAircraft: selection,
+        selectionIsStale: _selectionIsStale || warning != null,
+        searchError: _searchError,
+        mapWarning: warning,
+      );
+    }
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_canSearch) _searchBar(),
-        if (!_isPreview) legend,
+        const _AircraftLegend(),
         Expanded(child: map),
-        if (_isPreview) legend,
       ],
     );
-    if (_isPreview) return content;
 
     return Scaffold(
-      // Arama alanı üstte; klavye açılınca harita küçülüp yeniden yüklenmesin.
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(widget.flightNumber ?? 'Canlı harita'),
@@ -595,15 +869,19 @@ class _AircraftMapScreenState extends State<AircraftMapScreen> {
 }
 
 class _AircraftLegend extends StatelessWidget {
-  const _AircraftLegend();
+  const _AircraftLegend({this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: compact
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Wrap(
-        spacing: 16,
+        spacing: compact ? 8 : 16,
         runSpacing: 4,
         children: [
           for (final category in _AircraftAltitude.values)
@@ -613,7 +891,7 @@ class _AircraftLegend extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox.square(
-                    dimension: 8,
+                    dimension: compact ? 6 : 8,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: category.color,
@@ -621,8 +899,13 @@ class _AircraftLegend extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(category.label, style: theme.textTheme.bodySmall),
+                  SizedBox(width: compact ? 3 : 6),
+                  Text(
+                    category.label,
+                    style: compact
+                        ? theme.textTheme.labelSmall
+                        : theme.textTheme.bodySmall,
+                  ),
                 ],
               ),
             ),

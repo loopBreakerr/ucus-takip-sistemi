@@ -129,8 +129,10 @@ void main() {
     expect(banner, findsNothing);
   }
 
-  int selectedTab(WidgetTester tester) =>
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+  String selectedTab(WidgetTester tester) {
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    return (bar.destinations[bar.selectedIndex] as NavigationDestination).label;
+  }
 
   setUp(() => listCalls = 0);
 
@@ -170,7 +172,7 @@ void main() {
     await tester.tap(find.text('Aç'));
     await tester.pumpAndSettle();
     expect(find.text('Üst sayfa'), findsNothing);
-    expect(selectedTab(tester), 2);
+    expect(selectedTab(tester), 'Bildirimler');
 
     // Bildirimler sekmesi açıkken eylem listeyi yeniden yükler.
     await expireBanner(tester);

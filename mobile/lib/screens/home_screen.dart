@@ -8,12 +8,14 @@ import '../services/aircraft_api_client.dart';
 import '../services/alerts_api_client.dart';
 import '../services/flight_api_client.dart';
 import '../services/user_flights_api_client.dart';
+import '../theme/sky_palette.dart';
 import 'account_screen.dart';
+import 'aircraft_map_screen.dart';
 import 'flights_screen.dart';
 import 'notifications_screen.dart';
 import 'user_flights_screen.dart';
 
-enum _HomeTab { search, saved, notifications, account }
+enum _HomeTab { radar, search, saved, notifications }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -40,9 +42,10 @@ class _HomeScreenState extends State<HomeScreen> {
   late final _alertsApi = widget.alertsApi ?? AlertsApiClient();
   late final AppLifecycleListener _lifecycle;
   Timer? _badgeTimer;
-  _HomeTab _tab = _HomeTab.search;
+  _HomeTab _tab = _HomeTab.radar;
   int _unreadCount = 0;
   int _badgeRequest = 0;
+  int _sessionRevision = 0;
   // Son bilinen okunmamış sayı. null iken (ilk yükleme, oturum değişimi)
   // karşılaştıracak bir değer olmadığı için banner gösterilmez.
   int? _knownUnread;
@@ -70,8 +73,6 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // Banner yalnızca uygulama açıkken çalışır: arka planda yenileme durur,
-  // uygulama kapalıyken de hiçbir şey yapılmaz (push bildirimi yoktur).
   void _startBadgePolling() {
     _stopBadgePolling();
     _refreshBadge();
@@ -84,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _stopBadgePolling() => _badgeTimer?.cancel();
 
   void _sessionChanged() {
+    setState(() => _sessionRevision++);
     _updateBadge(0);
     _knownUnread = null;
     _refreshBadge();
@@ -144,6 +146,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (tab != _HomeTab.notifications) _refreshBadge();
   }
 
+  void _openAccount() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => const AccountScreen()));
+  }
+
   Widget _notificationIcon(IconData icon) {
     return Badge.count(
       count: _unreadCount,
@@ -154,76 +162,140 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final searching = _tab == _HomeTab.search;
+    final showingRadar = _tab == _HomeTab.radar;
+    final radarActive =
+        showingRadar && (ModalRoute.isCurrentOf(context) ?? true);
     return PopScope(
-      canPop: searching,
+      canPop: showingRadar,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !searching) _select(_HomeTab.search);
+        if (!didPop && !showingRadar) _select(_HomeTab.radar);
       },
       child: Scaffold(
         body: IndexedStack(
           index: _tab.index,
           children: [
             TickerMode(
-              enabled: searching,
+              enabled: radarActive,
+              child: AircraftMapScreen.radar(
+                api: _aircraftApi,
+                tileProvider: widget.tileProvider,
+                active: radarActive,
+                onOpenAccount: _openAccount,
+              ),
+            ),
+            TickerMode(
+              enabled: _tab == _HomeTab.search,
               child: FlightsScreen(
                 api: widget.api,
-                aircraftApi: _aircraftApi,
                 userFlightsApi: widget.userFlightsApi,
-                tileProvider: widget.tileProvider,
-                active: searching,
               ),
             ),
             // Liste ve hesap ekranı açıldığında güncel oturumu okur.
             if (_tab == _HomeTab.saved)
               UserFlightsScreen(
+                key: ValueKey(_sessionRevision),
                 api: widget.userFlightsApi,
                 alertsApi: _alertsApi,
                 aircraftApi: _aircraftApi,
                 tileProvider: widget.tileProvider,
-                onSignIn: () => _select(_HomeTab.account),
+                onSignIn: _openAccount,
               )
             else
               const SizedBox.shrink(),
             if (_tab == _HomeTab.notifications)
               NotificationsScreen(
-                key: ValueKey(_notificationsVersion),
+                key: ValueKey((_sessionRevision, _notificationsVersion)),
                 api: _alertsApi,
-                onSignIn: () => _select(_HomeTab.account),
+                onSignIn: _openAccount,
                 onUnreadCount: _updateBadge,
               )
             else
               const SizedBox.shrink(),
-            if (_tab == _HomeTab.account)
-              const AccountScreen()
-            else
-              const SizedBox.shrink(),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab.index,
-          onDestinationSelected: (index) => _select(_HomeTab.values[index]),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.search),
-              label: 'Uçuş Ara',
+        bottomNavigationBar: _buildNavigation(),
+      ),
+    );
+  }
+
+  Widget _buildNavigation() {
+    final theme = NavigationBarThemeData(
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        return IconThemeData(
+          size: 22,
+          color: states.contains(WidgetState.selected)
+              ? Colors.white
+              : SkyPalette.muted,
+        );
+      }),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? SkyPalette.primary : SkyPalette.muted,
+        );
+      }),
+    );
+
+    return ColoredBox(
+      color: SkyPalette.canvas,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 568),
+            child: DecoratedBox(
+              decoration: const ShapeDecoration(
+                color: Colors.white,
+                shape: StadiumBorder(
+                  side: BorderSide(color: SkyPalette.border),
+                ),
+                shadows: [
+                  BoxShadow(
+                    color: SkyPalette.shadow,
+                    blurRadius: 20,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: NavigationBarTheme(
+                data: theme,
+                child: NavigationBar(
+                  height: 66,
+                  backgroundColor: Colors.transparent,
+                  indicatorColor: SkyPalette.primary,
+                  elevation: 0,
+                  selectedIndex: _tab.index,
+                  onDestinationSelected: (index) =>
+                      _select(_HomeTab.values[index]),
+                  destinations: [
+                    const NavigationDestination(
+                      icon: Icon(Icons.radar_rounded),
+                      label: 'Harita',
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.travel_explore_rounded),
+                      label: 'Bilet Ara',
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.bookmarks_outlined),
+                      selectedIcon: Icon(Icons.bookmarks),
+                      label: 'Uçuşlarım',
+                    ),
+                    NavigationDestination(
+                      icon: _notificationIcon(Icons.notifications_outlined),
+                      selectedIcon: _notificationIcon(Icons.notifications),
+                      label: 'Bildirimler',
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.bookmarks_outlined),
-              selectedIcon: Icon(Icons.bookmarks),
-              label: 'Uçuşlarım',
-            ),
-            NavigationDestination(
-              icon: _notificationIcon(Icons.notifications_outlined),
-              selectedIcon: _notificationIcon(Icons.notifications),
-              label: 'Bildirimler',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.account_circle_outlined),
-              selectedIcon: Icon(Icons.account_circle),
-              label: 'Hesabım',
-            ),
-          ],
+          ),
         ),
       ),
     );

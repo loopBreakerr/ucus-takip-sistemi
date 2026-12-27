@@ -1,31 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 
-import '../models/airport_coordinates.dart';
 import '../models/flight_search_response.dart';
-import '../services/aircraft_api_client.dart';
 import '../services/flight_api_client.dart';
 import '../services/user_flights_api_client.dart';
+import '../theme/sky_palette.dart';
 import '../widgets/flight_card.dart';
 import '../widgets/flight_source_badge.dart';
-import 'aircraft_map_screen.dart';
 import 'flight_details_screen.dart';
 
 class FlightsScreen extends StatefulWidget {
-  const FlightsScreen({
-    super.key,
-    this.api,
-    this.aircraftApi,
-    this.tileProvider,
-    this.userFlightsApi,
-    this.active = true,
-  });
+  const FlightsScreen({super.key, this.api, this.userFlightsApi});
   final FlightApiClient? api;
-  final AircraftApiClient? aircraftApi;
-  final TileProvider? tileProvider;
   final UserFlightsApiClient? userFlightsApi;
-  final bool active;
 
   @override
   State<FlightsScreen> createState() => _FlightsScreenState();
@@ -35,16 +21,11 @@ class _FlightsScreenState extends State<FlightsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _from = TextEditingController(text: 'IST');
   final _to = TextEditingController(text: 'FCO');
-  final _dateText = TextEditingController();
   late final FlightApiClient _api;
-  late final _aircraftApi = widget.aircraftApi ?? AircraftApiClient();
   late DateTime _date;
   bool _loading = false;
   String? _error;
   FlightSearchResponse? _result;
-  LatLng _mapCenter = istanbulMapCenter;
-  String _mapRegion = 'İstanbul çevresi';
-  String? _mapRegionWarning;
 
   @override
   void initState() {
@@ -52,16 +33,13 @@ class _FlightsScreenState extends State<FlightsScreen> {
     _api = widget.api ?? FlightApiClient();
     final now = DateTime.now();
     _date = DateTime(now.year, now.month, now.day + 1);
-    _dateText.text = displayDate(_date);
   }
 
   @override
   void dispose() {
     _from.dispose();
     _to.dispose();
-    _dateText.dispose();
     if (widget.api == null) _api.close();
-    if (widget.aircraftApi == null) _aircraftApi.close();
     super.dispose();
   }
 
@@ -71,22 +49,51 @@ class _FlightsScreenState extends State<FlightsScreen> {
       : '3 harfli kod gir (örn. IST).';
 
   Future<void> _chooseDate() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final selected = await showDatePicker(
+    FocusScope.of(context).unfocus();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final selected = await showDialog<DateTime>(
       context: context,
-      initialDate: _date.isBefore(today) ? today : _date,
-      firstDate: today,
-      lastDate: DateTime(today.year + 2, today.month, today.day),
-      helpText: 'Uçuş tarihini seç',
-      cancelText: 'Vazgeç',
-      confirmText: 'Seç',
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(
+              duration: Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+            ),
+      builder: (context) {
+        return DatePickerTheme(
+          data: DatePickerThemeData(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            headerBackgroundColor: SkyPalette.tint,
+            headerForegroundColor: SkyPalette.ink,
+            dividerColor: SkyPalette.border,
+            confirmButtonStyle: TextButton.styleFrom(
+              backgroundColor: SkyPalette.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+            ),
+          ),
+          child: DatePickerDialog(
+            initialDate: _date.isBefore(today) ? today : _date,
+            firstDate: today,
+            lastDate: DateTime(today.year + 2, today.month, today.day),
+            helpText: 'Uçuş tarihini seç',
+            cancelText: 'Vazgeç',
+            confirmText: 'Seç',
+          ),
+        );
+      },
     );
     if (!mounted || selected == null) return;
-    setState(() {
-      _date = selected;
-      _dateText.text = displayDate(selected);
-    });
+    setState(() => _date = selected);
+  }
+
+  void _swapAirports() {
+    final from = _from.text;
+    _from.text = _to.text;
+    _to.text = from;
   }
 
   Future<void> _search() async {
@@ -101,24 +108,11 @@ class _FlightsScreenState extends State<FlightsScreen> {
       _loading = true;
       _error = null;
       _result = null;
-      _mapRegionWarning = null;
     });
     try {
       final result = await _api.search(from: from, to: to, date: date);
       if (!mounted) return;
-      final center = await airportCoordinates(result.from);
-      if (!mounted) return;
-      setState(() {
-        _result = result;
-        if (center == null) {
-          _mapRegionWarning = '${result.from} için harita konumu bulunamadı.';
-        } else {
-          _mapCenter = center;
-          _mapRegion = result.from == 'IST'
-              ? 'İstanbul çevresi'
-              : '${result.from} çevresi';
-        }
-      });
+      setState(() => _result = result);
     } on FlightApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
@@ -127,102 +121,46 @@ class _FlightsScreenState extends State<FlightsScreen> {
     }
   }
 
-  void _openLiveMap() {
-    final center = _mapCenter;
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => AircraftMapScreen(
-          center: center,
-          api: _aircraftApi,
-          tileProvider: widget.tileProvider,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMapPreview() {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Canlı harita', style: theme.textTheme.titleMedium),
-                  Text(_mapRegion, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-            IconButton(
-              onPressed: _openLiveMap,
-              tooltip: 'Tam ekran aç',
-              icon: const Icon(Icons.open_in_full),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            height: 224,
-            child: AircraftMapScreen.preview(
-              key: ValueKey(_mapCenter),
-              center: _mapCenter,
-              active:
-                  widget.active && (ModalRoute.isCurrentOf(context) ?? true),
-              onExpand: _openLiveMap,
-              api: _aircraftApi,
-              tileProvider: widget.tileProvider,
-            ),
-          ),
-        ),
-        if (_mapRegionWarning case final warning?)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(warning, style: theme.textTheme.bodySmall),
-          ),
-      ],
-    );
-  }
-
-  InputDecoration _decoration(
-    String label,
-    IconData icon, {
-    String? hint,
-    IconData? trailingIcon,
-  }) {
+  InputDecoration _decoration(String label, IconData icon, String hint) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE2E7FF)),
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: SkyPalette.border),
     );
 
     return InputDecoration(
       labelText: label,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
       hintText: hint,
-      prefixIcon: Icon(icon, size: 20),
-      suffixIcon: trailingIcon == null ? null : Icon(trailingIcon),
+      prefixIcon: Icon(icon, size: 20, color: SkyPalette.primary),
       errorMaxLines: 3,
       filled: true,
-      fillColor: const Color(0xFFFAF8FF),
+      fillColor: SkyPalette.canvas,
       border: border,
       enabledBorder: border,
     );
   }
 
   Widget _buildSearchForm() {
+    final theme = Theme.of(context);
+    final airportCodeStyle = theme.textTheme.titleMedium?.copyWith(
+      color: SkyPalette.ink,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.6,
+    );
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
     final fromField = TextFormField(
       key: const Key('fromField'),
       controller: _from,
       enabled: !_loading,
+      style: airportCodeStyle,
       textCapitalization: TextCapitalization.characters,
       autocorrect: false,
       decoration: _decoration(
         'Kalkış kodu',
         Icons.flight_takeoff_rounded,
-        hint: 'IST',
+        'IST',
       ),
       validator: _airportError,
       textInputAction: TextInputAction.next,
@@ -231,13 +169,10 @@ class _FlightsScreenState extends State<FlightsScreen> {
       key: const Key('toField'),
       controller: _to,
       enabled: !_loading,
+      style: airportCodeStyle,
       textCapitalization: TextCapitalization.characters,
       autocorrect: false,
-      decoration: _decoration(
-        'Varış kodu',
-        Icons.flight_land_rounded,
-        hint: 'FCO',
-      ),
+      decoration: _decoration('Varış kodu', Icons.flight_land_rounded, 'FCO'),
       validator: (value) {
         final error = _airportError(value);
         if (error != null) return error;
@@ -250,17 +185,48 @@ class _FlightsScreenState extends State<FlightsScreen> {
     );
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFEAEDFF)),
-        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: SkyPalette.border),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: const [
+          BoxShadow(
+            color: SkyPalette.shadow,
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Bilet ara',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.35,
+                      color: SkyPalette.ink,
+                    ),
+                  ),
+                ),
+                IconButton.filledTonal(
+                  onPressed: _loading ? null : _swapAirports,
+                  tooltip: 'Kalkış ve varışı değiştir',
+                  style: IconButton.styleFrom(
+                    backgroundColor: SkyPalette.tint,
+                    foregroundColor: SkyPalette.primary,
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
                 final textWidth = MediaQuery.textScalerOf(context).scale(300);
@@ -280,36 +246,78 @@ class _FlightsScreenState extends State<FlightsScreen> {
               },
             ),
             const SizedBox(height: 12),
-            TextFormField(
+            OutlinedButton(
               key: const Key('dateField'),
-              controller: _dateText,
-              readOnly: true,
-              enabled: !_loading,
-              decoration: _decoration(
-                'Uçuş tarihi',
-                Icons.calendar_month_rounded,
-                trailingIcon: Icons.expand_more_rounded,
+              onPressed: _loading ? null : _chooseDate,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: SkyPalette.canvas,
+                foregroundColor: SkyPalette.primary,
+                side: const BorderSide(color: SkyPalette.border),
+                minimumSize: const Size(0, 50),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              onTap: _chooseDate,
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_month_rounded, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Uçuş tarihi', style: theme.textTheme.labelMedium),
+                        AnimatedSwitcher(
+                          duration: duration,
+                          layoutBuilder: (child, previousChildren) => Stack(
+                            alignment: Alignment.centerLeft,
+                            children: [...previousChildren, ?child],
+                          ),
+                          child: Text(
+                            displayDate(_date),
+                            key: ValueKey(_date),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.expand_more_rounded, size: 20),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             FilledButton.icon(
               key: const Key('searchButton'),
               onPressed: _loading ? null : _search,
               style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 50),
+                backgroundColor: SkyPalette.primary,
+                foregroundColor: Colors.white,
+                textStyle: const TextStyle(fontWeight: FontWeight.w700),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              icon: _loading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.search_rounded),
-              label: Text(_loading ? 'Aranıyor…' : 'Uçuş Ara'),
+              icon: AnimatedSwitcher(
+                duration: duration,
+                child: _loading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.search_rounded, size: 20),
+              ),
+              label: AnimatedSize(
+                duration: duration,
+                curve: Curves.easeOut,
+                child: Text(_loading ? 'Aranıyor…' : 'Uçuş Ara'),
+              ),
             ),
           ],
         ),
@@ -323,6 +331,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
     final result = _result;
     final sourceLabel = result?.sourceLabel;
     return Scaffold(
+      backgroundColor: SkyPalette.canvas,
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -332,18 +341,11 @@ class _FlightsScreenState extends State<FlightsScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                   sliver: SliverToBoxAdapter(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Uçuş Takip',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
                         _buildSearchForm(),
                         const SizedBox(height: 14),
                         if (_error != null)
@@ -375,8 +377,6 @@ class _FlightsScreenState extends State<FlightsScreen> {
                             ),
                           ),
                         if (_error != null) const SizedBox(height: 14),
-                        _buildMapPreview(),
-                        const SizedBox(height: 20),
                         if (result != null) ...[
                           Wrap(
                             spacing: 12,
@@ -424,7 +424,7 @@ class _FlightsScreenState extends State<FlightsScreen> {
                 ),
                 if (result != null)
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     sliver: SliverList.separated(
                       itemCount: result.flights.length,
                       separatorBuilder: (context, index) =>
