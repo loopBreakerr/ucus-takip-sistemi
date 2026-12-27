@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ucus_takip_mobile/models/airport_coordinates.dart';
+import 'package:ucus_takip_mobile/models/airport_option.dart';
 import 'package:ucus_takip_mobile/models/flight_search_response.dart'
     show displayDate;
 import 'package:ucus_takip_mobile/screens/home_screen.dart';
@@ -44,9 +45,17 @@ void main() {
     UserFlightsApiClient? userFlightsApi,
     bool openBooking = true,
     List<Map<String, Object?>> radarAircraft = const [],
+    List<Map<String, Object?>> priceAlerts = const [],
   }) async {
     final alertsApi = AlertsApiClient(
-      client: MockClient((_) async => http.Response('{"count":0}', 200)),
+      client: MockClient(
+        (request) async => http.Response(
+          request.url.path == '/api/pricealerts'
+              ? jsonEncode(priceAlerts)
+              : '{"count":0}',
+          200,
+        ),
+      ),
     );
     addTearDown(alertsApi.close);
     final aircraftApi = AircraftApiClient(
@@ -169,8 +178,9 @@ void main() {
     final to = find.byKey(const Key('toField'));
     expect(find.byType(FlutterMap), findsNothing);
     await tester.tap(find.byTooltip('Kalkış ve varışı değiştir'));
-    expect(tester.widget<TextFormField>(from).controller!.text, 'FCO');
-    expect(tester.widget<TextFormField>(to).controller!.text, 'IST');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(from).controller!.text, 'Roma');
+    expect(tester.widget<TextField>(to).controller!.text, 'İstanbul');
 
     final dateButton = find.byKey(const Key('dateField'));
     await tester.ensureVisible(dateButton);
@@ -204,9 +214,66 @@ void main() {
     expect(find.text(displayDate(today)), findsOneWidget);
   });
 
+  testWidgets(
+    'Shows active price alerts before booking and opens saved flights',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({'account_session': 'session'});
+      final api = FlightApiClient(
+        client: MockClient(
+          (_) async => throw StateError('Unexpected ticket search'),
+        ),
+      );
+      final lists = UserFlightsApiClient(
+        client: MockClient((_) async => http.Response('[]', 200)),
+      );
+      addTearDown(api.close);
+      addTearDown(lists.close);
+
+      await openFlights(
+        tester,
+        api,
+        userFlightsApi: lists,
+        priceAlerts: [
+          {
+            'id': 1,
+            'userFlightId': 10,
+            'targetPrice': 145,
+            'isActive': true,
+            'isTriggered': false,
+            'flightNumber': 'TK 1861',
+            'from': 'IST',
+            'to': 'FCO',
+            'currency': 'USD',
+          },
+          {
+            'id': 2,
+            'userFlightId': 11,
+            'targetPrice': 100,
+            'isActive': false,
+            'isTriggered': true,
+          },
+        ],
+      );
+      expect(find.text('1 aktif alarm'), findsOneWidget);
+      expect(find.text('TK 1861 · IST → FCO'), findsOneWidget);
+      expect(find.text('Hedef · 145.00 USD'), findsOneWidget);
+
+      final manage = find.text('Alarmları yönet');
+      await tester.ensureVisible(manage);
+      await tester.pumpAndSettle();
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        2,
+      );
+    },
+  );
+
   testWidgets('Validates same-airport search without calling API', (
     tester,
   ) async {
+    await tester.runAsync(AirportOption.catalog);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -224,7 +291,17 @@ void main() {
       tester.getTopLeft(find.byKey(const Key('toField'))).dy,
       tester.getTopLeft(find.byKey(const Key('fromField'))).dy,
     );
-    await tester.enterText(find.byKey(const Key('toField')), 'ist');
+    final to = find.byKey(const Key('toField'));
+    await tester.tap(to);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Sabiha Gökçen Havalimanı'), findsNothing);
+
+    await tester.enterText(to, 'istanbul');
+    await tester.pumpAndSettle();
+    expect(find.text('Sabiha Gökçen Havalimanı'), findsOneWidget);
+    await tester.tap(find.text('İstanbul Havalimanı'));
+    await tester.pumpAndSettle();
     await search(tester);
     expect(find.text('Kalkış ve varış farklı olmalı.'), findsOneWidget);
     expect(calls, 0);

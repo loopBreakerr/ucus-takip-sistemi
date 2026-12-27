@@ -188,6 +188,13 @@ class _HomeScreenState extends State<HomeScreen> {
               child: FlightsScreen(
                 api: widget.api,
                 userFlightsApi: widget.userFlightsApi,
+                alertOverview: _tab == _HomeTab.search
+                    ? (
+                        api: _alertsApi,
+                        onOpenSaved: () => _select(_HomeTab.saved),
+                        onSignIn: _openAccount,
+                      )
+                    : null,
               ),
             ),
             // Liste ve hesap ekranı açıldığında güncel oturumu okur.

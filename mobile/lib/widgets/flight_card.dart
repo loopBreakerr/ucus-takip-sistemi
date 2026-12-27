@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/flight_search_response.dart';
+import '../theme/sky_palette.dart';
+import 'flight_source_badge.dart';
 
 class FlightCard extends StatelessWidget {
   const FlightCard({
@@ -18,7 +20,7 @@ class FlightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
     final departureDay = DateTime.utc(
       flight.departureTime.year,
       flight.departureTime.month,
@@ -32,118 +34,159 @@ class FlightCard extends StatelessWidget {
     final dayOffset = arrivalDay.difference(departureDay).inDays;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFEAEDFF)),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: SkyPalette.border),
+        boxShadow: const [
+          BoxShadow(
+            color: SkyPalette.shadow,
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(Icons.flight_rounded, color: primary),
-              const SizedBox(width: 12),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: SkyPalette.tint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.flight_rounded,
+                  color: SkyPalette.primary,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       flight.flightNumber,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: SkyPalette.ink,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
                       flight.airline,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF596474),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: SkyPalette.muted,
                       ),
                     ),
                   ],
                 ),
               ),
               if (flight.isSimulated)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFDDB8),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Simüle',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF684000)),
-                  ),
+                const Padding(
+                  padding: EdgeInsets.only(left: 6),
+                  child: FlightSourceBadge(label: 'Simüle', isSimulated: true),
                 ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _airport(from, displayTime(flight.departureTime), false),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFF1F8FC), Color(0xFFFFFAED)],
               ),
-              Expanded(
-                child: Column(
-                  children: [
-                    Icon(Icons.east_rounded, color: primary),
-                    const SizedBox(height: 6),
-                    Text(
-                      flight.displayDuration,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF596474),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: SkyPalette.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _AirportTime(
+                    code: from,
+                    time: displayTime(flight.departureTime),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      const Row(
+                        children: [
+                          Expanded(child: Divider(color: SkyPalette.border)),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 5),
+                            child: RotatedBox(
+                              quarterTurns: 1,
+                              child: Icon(
+                                Icons.flight_rounded,
+                                size: 17,
+                                color: SkyPalette.primary,
+                              ),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: SkyPalette.border)),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        flight.displayDuration,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: SkyPalette.muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _airport(
-                  to,
-                  '${displayTime(flight.arrivalTime)}${dayOffset > 0 ? ' (+$dayOffset)' : ''}',
-                  true,
+                Expanded(
+                  child: _AirportTime(
+                    code: to,
+                    time:
+                        '${displayTime(flight.arrivalTime)}${dayOffset > 0 ? ' (+$dayOffset)' : ''}',
+                    arrival: true,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1, color: Color(0xFFEAEDFF)),
-          ),
+          const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 6,
+            spacing: 10,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Teklif fiyatı',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF596474)),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: SkyPalette.muted,
+                    ),
                   ),
                   Text(
                     flight.displayPrice,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: primary,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: SkyPalette.ink,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.35,
                     ),
                   ),
                 ],
               ),
-              TextButton.icon(
+              FilledButton.tonalIcon(
                 onPressed: onDetails,
-                icon: const Icon(Icons.arrow_forward_rounded),
+                style: FilledButton.styleFrom(
+                  backgroundColor: SkyPalette.tint,
+                  foregroundColor: SkyPalette.primary,
+                ),
+                icon: const Icon(Icons.arrow_forward_rounded, size: 17),
                 iconAlignment: IconAlignment.end,
                 label: const Text('Detayı gör'),
               ),
@@ -153,25 +196,44 @@ class FlightCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _airport(String code, String time, bool alignEnd) => Column(
-    crossAxisAlignment: alignEnd
-        ? CrossAxisAlignment.end
-        : CrossAxisAlignment.start,
-    children: [
-      Text(
-        code,
-        style: const TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF131B2E),
+class _AirportTime extends StatelessWidget {
+  const _AirportTime({
+    required this.code,
+    required this.time,
+    this.arrival = false,
+  });
+
+  final String code;
+  final String time;
+  final bool arrival;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: arrival
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          code,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: SkyPalette.ink,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        time,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      ),
-    ],
-  );
+        const SizedBox(height: 2),
+        Text(
+          time,
+          textAlign: arrival ? TextAlign.end : TextAlign.start,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: arrival ? const Color(0xFF8A4800) : SkyPalette.primary,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
 }

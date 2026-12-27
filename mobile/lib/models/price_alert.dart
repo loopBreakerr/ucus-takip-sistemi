@@ -11,7 +11,11 @@ class PriceAlert {
       lastPrice = (json['lastPrice'] as num?)?.toDouble(),
       lastCurrency = json['lastCurrency'] as String?,
       lastCheckedAt = DateTime.tryParse(json['lastCheckedAt'] as String? ?? '')
-          ?.toLocal();
+          ?.toLocal(),
+      flightNumber = json['flightNumber'] as String?,
+      from = json['from'] as String?,
+      to = json['to'] as String?,
+      currency = (json['currency'] as String?) ?? 'USD';
 
   final int id;
   final int userFlightId;
@@ -21,6 +25,10 @@ class PriceAlert {
   final double? lastPrice;
   final String? lastCurrency;
   final DateTime? lastCheckedAt;
+  final String? flightNumber;
+  final String? from;
+  final String? to;
+  final String currency;
 
   /// Web'deki metinle aynı: "Son fiyat: 35 USD (27.12.2026 13:13)".
   String get lastPriceText {
