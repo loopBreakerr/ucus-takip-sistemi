@@ -1,6 +1,6 @@
-# Kurulum ve çalıştırma kılavuzu (taslak)
+# Kurulum ve çalıştırma kılavuzu
 
-Bu belge, projeyi boş bir bilgisayarda ayağa kaldırmak için gereken adımları anlatır. Adımlar 19.12.2026'da depoyu temiz bir klasöre klonlayıp ayrı bir test veritabanıyla uygulanarak denenmiştir (migration, API, web, duman testi 177/177, `flutter analyze`, `flutter test` 23/23 ve `flutter build apk --debug`). "Denenmedi" notu taşıyan yerler ayrıca belirtilmiştir.
+Bu belge, projeyi boş bir bilgisayarda ayağa kaldırmak için gereken adımları anlatır. Adımlar 19.12.2026'da depoyu temiz bir klasöre klonlayıp ayrı bir test veritabanıyla uygulanarak denenmiştir (migration, API, web, duman testi 177/177, `flutter analyze`, `flutter test` 23/23 ve `flutter build apk --debug`). 27.12.2026'da temiz klonda yeniden denendi: derleme (0 uyarı), migration, API, web, duman testi 177/177, `flutter analyze`, `flutter test` 23/23 ve bayraksız `flutter build apk --debug`. "Denenmedi" notu taşıyan yerler ayrıca belirtilmiştir.
 
 Proje: ASP.NET Core API (`api/`), ASP.NET Core MVC web (`web/`), ortak veri katmanı (`data/`), Flutter Android uygulaması (`mobile/`), PostgreSQL. Genel tanıtım için [README](../README.md).
 
@@ -17,7 +17,7 @@ Proje: ASP.NET Core API (`api/`), ASP.NET Core MVC web (`web/`), ortak veri katm
 | PowerShell | 5.1 veya üstü | Yalnızca `docs/test/smoke-test.ps1` için (Windows) |
 | Flutter | 3.50.2 (Dart 3.14.2) ile denendi | `pubspec.yaml` Dart `^3.13.5` ister. Yalnızca mobil için |
 | Android Studio + Android SDK | SDK 36, build-tools 36.0.0, platform 37 ile denendi | Emülatör (Device Manager) ve JDK Android Studio ile gelir |
-| JDK | 17 veya üstü | Projenin Java hedefi 17; denemede Android Studio'nun JBR'si (25) kullanıldı. Gradle 9.3.1, Android Gradle Plugin 9.1.0, Kotlin 2.4.0 (wrapper kendisi indirir) |
+| JDK | 17 veya üstü | Projenin Java hedefi 17; denemede Android Studio'nun JBR'si (25) kullanıldı. Gradle 9.3.1, Android Gradle Plugin 9.1.1, Kotlin 2.4.0 (wrapper kendisi indirir) |
 
 Araçları kontrol et:
 
@@ -175,14 +175,14 @@ Visual Studio kullanıyorsan çözümde "Api ve Web" adlı çoklu başlangıç p
 
 Mobil varsayılan API adresi `http://10.0.2.2:5199`'dur (`10.0.2.2`, emülatörden geliştirici bilgisayarına giden adrestir). Başka adres için: `flutter run --dart-define=API_BASE_URL=https://sunucu.example`. Düz HTTP yalnızca debug yapılandırmasında `10.0.2.2`, `localhost` ve `127.0.0.1` için açıktır (`mobile/android/app/src/debug/res/xml/network_security_config.xml`); gerçek telefon için bilgisayarın IP'si bu listede olmadığı için çalışmaz (gerçek cihaz yolu bu çalışmada **denenmedi**).
 
-**Android derlemesi için bilinen engel:** Flutter 3.50.2, Android Gradle Plugin'in en az **9.1.1** olmasını ister; projede `mobile/android/settings.gradle.kts` içinde **9.1.0** yazıyor. Temiz klonda `flutter run` / `flutter build apk` şu hatayla durur: "Your project's Android Gradle Plugin version (9.1.0) is lower than Flutter's minimum supported version ... 9.1.1". Geçici çözüm (Flutter'ın kendi önerdiği bayrak) bağımlılık denetimini atlamaktır:
+**Android derlemesi:** Proje Android Gradle Plugin (AGP) **9.1.1** kullanır (`mobile/android/settings.gradle.kts`); Flutter 3.50.2'nin istediği asgari sürüm de budur, bu yüzden `--android-skip-build-dependency-validation` bayrağı **gerekmez**:
 
 ```powershell
-flutter run -d emulator-5554 --android-skip-build-dependency-validation
-flutter build apk --debug --android-skip-build-dependency-validation
+flutter run -d emulator-5554
+flutter build apk --debug
 ```
 
-Kalıcı çözüm, AGP sürümünü 9.1.1'e çıkarmaktır (ayrı bir kod değişikliği; bu belge kodu değiştirmez).
+Derleme sırasında Flutter, Gradle 9.3.1, AGP 9.1.1 ve Kotlin için "desteği yakında düşecek" türünden uyarılar (daha yeni sürüm önerisi) yazdırabilir; bunlar uyarıdır, derleme başarıyla tamamlanır. Tarihsel not: AGP 9.1.0 sürümünde Flutter 3.50.2 doğrulama hatasıyla duruyordu ve bu bayrak gerekiyordu; AGP 9.1.1'e geçişten sonra bayrak kullanımı kalktı.
 
 Emülatörsüz önizleme (Chrome) için API `http` profiliyle çalışırken:
 
@@ -233,5 +233,5 @@ Sonuç `docs/test/sonuc.md` dosyasına yazılır. Test, `smoke-...@example.com` 
 | `dotnet ef`: "araç sürümü çalışma zamanından eski" | Uyarıdır, komut yine çalışır | `dotnet tool update --global dotnet-ef` |
 | `NU1902` / `NU1903` uyarıları | NuGet denetimi bir paket sürümünü "bilinen açık" diye işaretliyor | Derlemeyi durdurmaz; `dotnet list package --vulnerable --include-transitive` ile bakıp paketi düzeltilmiş yama sürümüne çıkarın |
 | "address already in use" (5199, 7114, 7107, 5234) | Önceki API/web süreci hâlâ çalışıyor | Eski süreci kapat; `Get-NetTCPConnection -LocalPort 5199` ile kimin tuttuğuna bak |
-| `flutter run` / `flutter build apk`: "Android Gradle Plugin version (9.1.0) is lower than Flutter's minimum supported version ... 9.1.1" | Projedeki AGP, Flutter 3.50.2'nin istediğinden eski (bölüm 5.3) | `--android-skip-build-dependency-validation` bayrağıyla çalıştır |
+| `flutter run` / `flutter build apk`: "Android Gradle Plugin version (9.1.0) is lower than Flutter's minimum supported version ... 9.1.1" | Yalnızca AGP 9.1.0 içeren eski bir kopyada görülür; güncel depoda AGP 9.1.1'dir (bölüm 5.3) | Depoyu `git pull` ile güncelleyin; bayrak gerekmez (eski kopyada geçici olarak `--android-skip-build-dependency-validation` kullanılabilirdi) |
 | Gradle bellek yetersizliği (`OutOfMemoryError`) | Android Studio, emülatör ve Gradle aynı anda belleği tüketiyor | Gereksiz emülatörleri kapat; `gradle.properties` zaten 2 GB ile sınırlı |

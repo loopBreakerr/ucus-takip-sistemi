@@ -1,6 +1,6 @@
 # Demo senaryosu: fiyat alarmı ve bildirim
 
-Süre yaklaşık 5 dakika. Dış servise istek gitmez (simüle fiyat + sahte fiyat).
+Web akışı yaklaşık 5 dakika, ardından isteğe bağlı mobil akış. Dış servise istek gitmez (simüle fiyat + sahte fiyat).
 
 ## Hazırlık
 
@@ -37,6 +37,36 @@ Süre yaklaşık 5 dakika. Dış servise istek gitmez (simüle fiyat + sahte fiy
 | 8 | Kullanıcı | **Okundu** | Vurgu ve zildeki sayı kaybolur |
 | 9 | Yönetici | Sahte fiyatın yanında **Kaldır** | Liste boşalır |
 | 10 | Kullanıcı | **Uçuşlarım → Alarmı kaldır** | Hedef fiyat kutusu geri gelir |
+
+## Mobil adımlar (Android emülatörü)
+
+Web akışından sonra, aynı kullanıcı hesabı ve aynı seferle yapılır.
+
+**Hazırlık:** mobil uygulama API'ye `http://10.0.2.2:5199` adresinden bağlanır. `https` profili bu adresteki istekleri yönlendirdiği için API'yi durdurup `http` profiliyle yeniden başlat:
+
+```powershell
+dotnet run --project api --launch-profile http
+```
+
+Emülatörü başlat, ayrı bir terminalde uygulamayı çalıştır:
+
+```powershell
+cd mobile
+flutter run -d emulator-5554
+```
+
+Web açık kalabilir: yönetici sayfası ve **Uçuşlarım** doğrudan veritabanını kullanır. Web'de uçuş araması ya da canlı harita da gösterilecekse [kurulum.md](kurulum.md) bölüm 5.3'teki `ApiBaseUrl` ayarı gerekir.
+
+| # | Kim | Yapılacak | Beklenen |
+|---|---|---|---|
+| M1 | Kullanıcı (mobil) | **Hesabım → Giriş yap** (web'deki hesap) | Oturum açılır |
+| M2 | Kullanıcı (mobil) | **Uçuşlarım**: web'de eklenen seferde **Hedef fiyat** olarak `40` yaz, **Alarm kur** | Seferde **Aktif**, hedef 40.00 USD |
+| M3 | Yönetici (web) | Aynı sefer numarası ve kalkış tarihi için `35` yaz, **Sahte fiyatı kaydet**, sonra **Alarmları şimdi kontrol et** | "Kontrol tamamlandı: … 1 tetiklendi" |
+| M4 | Kullanıcı (mobil) | **Bildirimler** sekmesini aç (gerekirse **Bildirimleri yenile**), **Okundu say** | "… fiyatı hedefinize indi: 35 USD (hedef 40 USD)"; okundu sayılınca rozet kaybolur |
+| M5 | Kullanıcı (mobil) | **Uçuşlarım → Listeyi yenile**, sonra **Alarmı kaldır** | Önce **Tetiklendi**, kaldırınca hedef fiyat kutusu geri gelir |
+| M6 | Yönetici (web) | Sahte fiyatın yanında **Kaldır** | Liste boşalır |
+
+Sefer mobilden de eklenebilir: **Uçuş Ara → Detayı gör → Uçuşlarıma ekle**. Yönetici adımları mobilde **Hesabım → Alarmlar ve sahte fiyat** ekranından da yapılabilir (yönetici hesabıyla giriş yaparak).
 
 ## Bilinmesi gerekenler
 
