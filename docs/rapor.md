@@ -6,7 +6,7 @@
 **Üniversite:** ____________________  
 **Bölüm:** ____________________  
 **Ders sorumlusu:** ____________________  
-**Rapor tarihi / depo durumu:** 27.12.2026, `main` dalı, son kod commit'i `f554ac1`
+**Rapor tarihi / depo durumu:** 27.12.2026, `main` dalı, son kod commit'i `319c7ed`
 
 > **Terimler.** Bu belgedeki bilgiler depodaki kod, migration ve belgelerden çıkarılmıştır. **Plan belgesi**, dersin "Web Uçuş Takip Sistemi" adlı, web odaklı proje planıdır (depoda yoktur; içeriği ekip tarafından aktarılmıştır). **Kapsam belgesi**, depodaki [kapsam.md](kapsam.md) dosyasıdır.
 
@@ -33,11 +33,11 @@ Plan belgesi web odaklıdır; mobil uygulama ve fiyat alarmı proje kapsam belge
 | Uçuş arama (SerpApi) | Uygulandı | Varsayılan sağlayıcı simüledir; SerpApi ayarla açılır (bölüm 7) |
 | Hesap, giriş ve roller | Uygulandı | Web (çerez) ve API (JWT) |
 | Kişisel uçuş listesi | Uygulandı | Web, API ve mobil |
-| Canlı harita ve çağrı koduyla arama (ADSB.lol) | Kısmen | Canlı harita web ve mobilde; elle çağrı kodu araması yalnızca web'de (mobilde kayıtlı seferden canlı takip var) |
+| Canlı harita ve çağrı koduyla arama (ADSB.lol) | Kısmen | Canlı harita ve elle çağrı kodu araması web ve mobilde; mobilde arama tek seferliktir (bulunan uçağa gidilip ayrıntısı açılır), web'deki gibi sürekli takip modu yoktur; mobilde sürekli takip kayıtlı seferden yapılır |
 | Kaydedilen seferin hava aracıyla eşleştirilip canlı takibi | Kısmen | Eşleştirme yalnızca sefer numarasından türetilen çağrı koduyla yapılır (bölüm 12) |
 | Fiyat alarmı: kullanıcı rota, tarih ve hedef fiyat belirler; sistem günde bir kez fiyatı kontrol eder | Kısmen | Rota ve tarih, alarmın bağlandığı listedeki **seferin** bilgisinden gelir; günlük kontrol vardır. Kullanıcı hikâyesindeki "hedef fiyat veya fiyat düşüşü" ifadesinden yalnızca "hedef fiyat" türü uygulanmıştır |
 | Bildirim (uygulama içi, web ve mobil) | Uygulandı | Mobilde telefona anlık bildirim (Firebase Cloud Messaging) depoda yok; kapsam belgesinde "zamana bağlı olarak eklenecektir" denmişti |
-| Fiyat geçmişi (kaydedilir ve rota için gösterilir) | Kısmen | Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; kullanıcıya yalnızca web'de alarmlı seferin "son fiyatı" gösteriliyor (mobilde gösterilmiyor), rota için geçmiş ekranı/uç noktası yok |
+| Fiyat geçmişi (kaydedilir ve rota için gösterilir) | Kısmen | Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; kullanıcıya web ve mobilde alarmlı seferin "son fiyatı" gösteriliyor, rota için geçmiş ekranı/uç noktası yok |
 | Yönetici: kullanıcı yönetimi | Kısmen | Kullanıcı ve rol **listesi** ile SerpApi kullanım göstergesi var; kullanıcıyı düzenleme/silme yok. Ek olarak alarm kontrolü ve sahte fiyat araçları eklendi |
 
 **Kapsam dışı (kapsam belgesine göre):** bilet satın alma ve rezervasyon; iOS anlık bildirimi.
@@ -278,7 +278,7 @@ Taban adres geliştirmede `https://localhost:7114` (http profili: `http://localh
 | GET | `/api/userflights` | Giriş yapmış | Kullanıcının uçuş listesi |
 | POST | `/api/userflights` | Giriş yapmış | Listeye sefer ekle. 201, 400, **409** (aynı sefer aynı gün zaten var) |
 | DELETE | `/api/userflights/{id}` | Giriş yapmış | Listeden çıkar (`id` = seferin `Flights.Id` değeri); bağlı alarm da silinir. 204, 404 |
-| GET | `/api/pricealerts` | Giriş yapmış | Kullanıcının alarmları (sefer bilgisi, tetiklenme durumu) |
+| GET | `/api/pricealerts` | Giriş yapmış | Kullanıcının alarmları (sefer bilgisi, tetiklenme durumu) ve son kontrol edilen fiyat: `lastPrice`, `lastCurrency`, `lastCheckedAt` (henüz kontrol edilmediyse hepsi `null`) |
 | POST | `/api/pricealerts` | Giriş yapmış | Listedeki sefere hedef fiyat (USD). 201, 400, 404 (listede yok), **409** (zaten aktif alarm) |
 | DELETE | `/api/pricealerts/{id}` | Giriş yapmış | Alarmı kaldır. 204, 404 |
 | GET | `/api/notifications` | Giriş yapmış | Bildirim listesi |
@@ -335,7 +335,7 @@ Plan belgesi web odaklıdır; mobil uygulama ve fiyat alarmı proje kapsam belge
 
 ### 8.1 Flutter mobil uygulaması
 
-Android için Flutter uygulaması web ile **aynı API'yi** kullanır (varsayılan adres emülatörde `http://10.0.2.2:5199`; `--dart-define=API_BASE_URL=...` ile değiştirilir). Ekranlar (`mobile/lib/screens`): ana ekran ve alt gezinme, uçuş arama, sefer detayı, canlı harita (mini harita, irtifa göstergesi, kayıtlı seferden canlı takip; çağrı kodu sefer numarasından türetilir, elle arama alanı yoktur), uçuş listem (alarm kurma dâhil), bildirimler (tek tek ya da topluca okundu; alt gezinmedeki okunmamış rozeti uygulama açıkken 30 sn'de bir yenilenir; sayı artarsa "Yeni bildirim var" banner'ı çıkar ve "Aç" bildirimler sekmesine götürür; ilk yüklemede, giriş/çıkışta, sayı aynı kalınca ya da azalınca çıkmaz), hesap (giriş/kayıt), yönetici için kullanıcı listesi ve alarm araçları. İstemci katmanı: `account`, `aircraft`, `alerts`, `flight`, `user_flights` API istemcileri. JWT `flutter_secure_storage` ile saklanır. Düz HTTP yalnızca debug yapılandırmasında ve yalnızca `10.0.2.2`, `localhost`, `127.0.0.1` için açıktır. Hedef platform Android'dir (`ios/` klasörü yok); `web/` klasörü yalnızca geliştirme sırasında tarayıcı önizlemesi içindir. Testler: 5 test dosyası, `flutter test` ile 26 test geçti (bölüm 10).
+Android için Flutter uygulaması web ile **aynı API'yi** kullanır (varsayılan adres emülatörde `http://10.0.2.2:5199`; `--dart-define=API_BASE_URL=...` ile değiştirilir). Ekranlar (`mobile/lib/screens`): ana ekran ve alt gezinme, uçuş arama, sefer detayı, canlı harita (mini harita, irtifa göstergesi, kayıtlı seferden canlı takip, çağrı kodu sefer numarasından türetilir; tam ekran haritada elle çağrı kodu araması: bulunan uçağa gidilip ayrıntısı açılır, web'deki gibi sürekli takip modu yoktur), uçuş listem (alarm kurma ve alarmlı seferin son fiyatı dâhil), bildirimler (tek tek ya da topluca okundu; alt gezinmedeki okunmamış rozeti uygulama açıkken 30 sn'de bir yenilenir; sayı artarsa "Yeni bildirim var" banner'ı çıkar ve "Aç" bildirimler sekmesine götürür; ilk yüklemede, giriş/çıkışta, sayı aynı kalınca ya da azalınca çıkmaz), hesap (giriş/kayıt), yönetici için kullanıcı listesi ve alarm araçları. İstemci katmanı: `account`, `aircraft`, `alerts`, `flight`, `user_flights` API istemcileri. JWT `flutter_secure_storage` ile saklanır. Düz HTTP yalnızca debug yapılandırmasında ve yalnızca `10.0.2.2`, `localhost`, `127.0.0.1` için açıktır. Hedef platform Android'dir (`ios/` klasörü yok); `web/` klasörü yalnızca geliştirme sırasında tarayıcı önizlemesi içindir. Testler: 5 test dosyası, `flutter test` ile 32 test geçti (bölüm 10).
 
 ### 8.2 Fiyat alarmı ve bildirim sistemi
 
@@ -347,7 +347,7 @@ Kapsam belgesindeki ifade: "Fiyat alarmı: kullanıcı rota, tarih ve hedef fiya
 - Her kontrolde bakılan fiyat `PriceHistory`'ye yazılır; aynı seferi bekleyen alarmlar için fiyat tek kez alınır.
 - Fiyat kaynağı sırasıyla: yönetici sahte fiyatı → (`Alerts:Provider`'a göre) simüle fiyat ya da SerpApi arama önbelleği. Dış servise istek atılmaz.
 - **Yönetici sahte fiyat aracı:** kapsam belgesindeki "simüle sağlayıcıda yöneticinin fiyatı elle değiştirebildiği test işlevi" karşılığıdır; veritabanında (`PriceOverrides`) tutulur ve kaldırılana kadar geçerlidir, arama sonuçlarına da yansır.
-- **Arayüz:** web'de Uçuşlarım sayfasında "Alarm kur", zil ve bildirim sayfası, yönetici "Alarmlar ve sahte fiyat" sayfası; mobilde alarm kurma/kaldırma, bildirim listesi ve rozeti, yönetici alarm kontrolü ve sahte fiyat (alarmlı seferin son fiyatı mobilde gösterilmez). 5 dakikalık demo akışı [demo-senaryosu.md](demo-senaryosu.md) dosyasındadır.
+- **Arayüz:** web'de Uçuşlarım sayfasında "Alarm kur", zil ve bildirim sayfası, yönetici "Alarmlar ve sahte fiyat" sayfası; mobilde alarm kurma/kaldırma, bildirim listesi ve rozeti, yönetici alarm kontrolü ve sahte fiyat; alarmlı seferin son fiyatı hem web'de hem mobilde gösterilir. 5 dakikalık demo akışı [demo-senaryosu.md](demo-senaryosu.md) dosyasındadır.
 - **Bildirim türü:** yalnızca uygulama içi bildirim vardır. Kapsam belgesinde "zamana bağlı olarak eklenecektir" denen Firebase Cloud Messaging (telefona anlık bildirim) depoda yoktur.
 
 ---
@@ -393,7 +393,8 @@ Betik çalışan API ve web'e karşı HTTP istekleri atar, sonuçları `docs/tes
   | Tarih | Commit | Ortam | Sonuç |
   |---|---|---|---|
   | 12 Aralık 2026 | `9838b99` | Geliştirme ortamı | 177 kontrol: **177 PASS**, 0 FAIL, 0 SKIP (112 API + 65 web) |
-  | 19 Aralık 2026 | `4b84781` üzerine, NuGet 10.0.16 güncellemesini içeren sürüm | Depodan temiz klon, ayrı veritabanı (`ucustakip_nuget_testi`); tam tablo `sonuc.md` içinde | 177 kontrol: **177 PASS**, 0 FAIL, 0 SKIP |
+  | 19 Aralık 2026 | `4b84781` üzerine, NuGet 10.0.16 güncellemesini içeren sürüm | Depodan temiz klon, ayrı veritabanı (`ucustakip_nuget_testi`); tam tablo `sonuc.md`'nin git geçmişinde | 177 kontrol: **177 PASS**, 0 FAIL, 0 SKIP |
+  | 27 Aralık 2026 | `319c7ed` | Depodan temiz klon, geçici ayrı veritabanı (testten sonra silindi); tam tablo `sonuc.md` içinde | 177 kontrol: **177 PASS**, 0 FAIL, 0 SKIP |
 
   Aynı betik `d570970` sürümünde de temiz klonda 177/177 geçmişti; o çalıştırmanın ayrıntılı kaydı tutulmadı.
 
@@ -404,7 +405,7 @@ Betik çalışan API ve web'e karşı HTTP istekleri atar, sonuçları `docs/tes
 
 ### 10.2 Flutter testleri
 
-`mobile/test` altında 5 dosya (`aircraft_map`, `flight_api_client`, `notifications`, `user_flights`, `widget`). 19.12.2026'da temiz klonda `flutter test`: **23 test geçti**; `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı (kullanımdan kalkan `material.dart` üyeleri). O tarihte `flutter build apk --debug` AGP 9.1.0 ile ancak `--android-skip-build-dependency-validation` bayrağıyla geçiyordu; AGP 9.1.1'e yükseltildikten sonra (Flutter 3.50.2) bayraksız derleme başarılı, `flutter test` yine 23/23 geçti; Flutter × AGP tablosu bölüm 11'dedir. 27.12.2026'da `f554ac1` üzerinde `flutter test`: **26 test geçti** (yeni banner testleri `notifications` dosyasındadır); `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı. 27.12.2026'da Pixel_8 emülatöründe `f554ac1` ile elle (adb ile sürülen, otomatik test olmayan) bir denemede banner, alarm kontrolünün yanıtından yaklaşık 7,6 sn sonra göründü ve kontrol tekrarlandığında yinelenmedi.
+`mobile/test` altında 5 dosya (`aircraft_map`, `flight_api_client`, `notifications`, `user_flights`, `widget`). 19.12.2026'da temiz klonda `flutter test`: **23 test geçti**; `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı (kullanımdan kalkan `material.dart` üyeleri). O tarihte `flutter build apk --debug` AGP 9.1.0 ile ancak `--android-skip-build-dependency-validation` bayrağıyla geçiyordu; AGP 9.1.1'e yükseltildikten sonra (Flutter 3.50.2) bayraksız derleme başarılı, `flutter test` yine 23/23 geçti; Flutter × AGP tablosu bölüm 11'dedir. 27.12.2026'da `f554ac1` üzerinde `flutter test`: **26 test geçti** (yeni banner testleri `notifications` dosyasındadır); `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı. 27.12.2026'da Pixel_8 emülatöründe `f554ac1` ile elle (adb ile sürülen, otomatik test olmayan) bir denemede banner, alarm kontrolünün yanıtından yaklaşık 7,6 sn sonra göründü ve kontrol tekrarlandığında yinelenmedi. 27.12.2026'da `319c7ed` üzerinde `flutter test`: **32 test geçti** (son fiyat testleri `user_flights`, çağrı kodu araması testleri `aircraft_map` dosyasında); `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı. Aynı sürüm emülatörde elle denendi: (A) alarm kartında kontrolden önce "Henüz kontrol edilmedi", sahte fiyat ve alarm kontrolünden sonra web'dekiyle aynı "Son fiyat" metni görüldü; (B) havadaki bir uçak çağrı koduyla bulundu, olmayan kodda "Bulunamadı", boş girdide uyarı çıktı. 429 ve ağ hatası durumları yalnızca widget testinde sınandı.
 
 ### 10.3 El ile test akışları
 
@@ -458,7 +459,7 @@ Temiz kurulum denetiminde bulunan eksikler: README'deki kurulum bölümü boştu
 11. **Aircraft tablosunun doldurulmaması.** `Aircraft` ve `Flights.AircraftId` şemada duruyor ama kodda doldurulmuyor.
 12. **Fiyat geçmişinin arayüzde gösterilmemesi.** Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; rota için geçmiş ekranı ya da uç noktası yok.
 13. **Test ve altyapı.** .NET birim testi yok; Leaflet CDN'e bağımlı.
-14. **Flutter'ın yeni sürüm uyarıları.** Android derlemesi Gradle 9.3.1, AGP 9.1.1 ve Kotlin ile "desteği yakında düşecek" uyarıları veriyor; Flutter Gradle ≥ 9.5.0, AGP ≥ 9.3.1 ve Kotlin ≥ 2.4.20 öneriyor. Uyarılar derlemeyi durdurmuyor (bayraksız derleme ve 26 test geçiyor); teslim öncesi risk almamak için bu sürümlere yükseltilmedi.
+14. **Flutter'ın yeni sürüm uyarıları.** Android derlemesi Gradle 9.3.1, AGP 9.1.1 ve Kotlin ile "desteği yakında düşecek" uyarıları veriyor; Flutter Gradle ≥ 9.5.0, AGP ≥ 9.3.1 ve Kotlin ≥ 2.4.20 öneriyor. Uyarılar derlemeyi durdurmuyor (bayraksız derleme ve 32 test geçiyor); teslim öncesi risk almamak için bu sürümlere yükseltilmedi.
 
 ---
 
@@ -501,7 +502,7 @@ Furkan Günel'in sayısına, git'te "Furkan" adıyla görünen ilk "Initial comm
 
 ## 14. Sonuç ve gelecek çalışma
 
-**Sonuç.** Ortak bir veri katmanı ve API üzerinde çalışan web ve Android uygulaması geliştirildi: kullanıcılar uçuş arayabiliyor, seferleri listelerine ekleyebiliyor, uçakları canlı haritada takip edebiliyor ve hedef fiyat alarmı kurup bildirim alabiliyor. SerpApi'nin sınırlı kotası önbellek, aylık sayaç ve simüle yedekle yönetildi; ADSB.lol'un günlük sınırı önbellek, seyrek yenileme ve 429 yönetimiyle karşılandı. Güvenlik tarafında rol bazlı yetkilendirme, hesap kilitleme, kullanıcı verisi yalıtımı ve gizli bilgilerin repo dışında tutulması sağlandı; 177 kontrollük duman testi ve 23 Flutter testi geçiyor. Kapsamın yönetici kullanıcı yönetimi, rota fiyat geçmişi ve telefona anlık bildirim kısımları tamamlanamadı (bölüm 1, 12).
+**Sonuç.** Ortak bir veri katmanı ve API üzerinde çalışan web ve Android uygulaması geliştirildi: kullanıcılar uçuş arayabiliyor, seferleri listelerine ekleyebiliyor, uçakları canlı haritada takip edebiliyor ve hedef fiyat alarmı kurup bildirim alabiliyor. SerpApi'nin sınırlı kotası önbellek, aylık sayaç ve simüle yedekle yönetildi; ADSB.lol'un günlük sınırı önbellek, seyrek yenileme ve 429 yönetimiyle karşılandı. Güvenlik tarafında rol bazlı yetkilendirme, hesap kilitleme, kullanıcı verisi yalıtımı ve gizli bilgilerin repo dışında tutulması sağlandı; 177 kontrollük duman testi ve 32 Flutter testi geçiyor. Kapsamın yönetici kullanıcı yönetimi, rota fiyat geçmişi ve telefona anlık bildirim kısımları tamamlanamadı (bölüm 1, 12).
 
 **Gelecek çalışma (öncelik sırasına göre öneriler):**
 
