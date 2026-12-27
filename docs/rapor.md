@@ -6,7 +6,7 @@
 **Üniversite:** ____________________  
 **Bölüm:** ____________________  
 **Ders sorumlusu:** ____________________  
-**Rapor tarihi / depo durumu:** 27.12.2026, `main` dalı, son kod commit'i `b8748f4`
+**Rapor tarihi / depo durumu:** 27.12.2026, `main` dalı, son kod commit'i `f554ac1`
 
 > **Terimler.** Bu belgedeki bilgiler depodaki kod, migration ve belgelerden çıkarılmıştır. **Plan belgesi**, dersin "Web Uçuş Takip Sistemi" adlı, web odaklı proje planıdır (depoda yoktur; içeriği ekip tarafından aktarılmıştır). **Kapsam belgesi**, depodaki [kapsam.md](kapsam.md) dosyasıdır.
 
@@ -335,7 +335,7 @@ Plan belgesi web odaklıdır; mobil uygulama ve fiyat alarmı proje kapsam belge
 
 ### 8.1 Flutter mobil uygulaması
 
-Android için Flutter uygulaması web ile **aynı API'yi** kullanır (varsayılan adres emülatörde `http://10.0.2.2:5199`; `--dart-define=API_BASE_URL=...` ile değiştirilir). Ekranlar (`mobile/lib/screens`): ana ekran ve alt gezinme, uçuş arama, sefer detayı, canlı harita (mini harita, irtifa göstergesi, kayıtlı seferden canlı takip; çağrı kodu sefer numarasından türetilir, elle arama alanı yoktur), uçuş listem (alarm kurma dâhil), bildirimler (tek tek ya da topluca okundu; alt gezinmedeki okunmamış rozeti uygulama açıkken 30 sn'de bir yenilenir), hesap (giriş/kayıt), yönetici için kullanıcı listesi ve alarm araçları. İstemci katmanı: `account`, `aircraft`, `alerts`, `flight`, `user_flights` API istemcileri. JWT `flutter_secure_storage` ile saklanır. Düz HTTP yalnızca debug yapılandırmasında ve yalnızca `10.0.2.2`, `localhost`, `127.0.0.1` için açıktır. Hedef platform Android'dir (`ios/` klasörü yok); `web/` klasörü yalnızca geliştirme sırasında tarayıcı önizlemesi içindir. Testler: 5 test dosyası, `flutter test` ile 23 test geçti (bölüm 10).
+Android için Flutter uygulaması web ile **aynı API'yi** kullanır (varsayılan adres emülatörde `http://10.0.2.2:5199`; `--dart-define=API_BASE_URL=...` ile değiştirilir). Ekranlar (`mobile/lib/screens`): ana ekran ve alt gezinme, uçuş arama, sefer detayı, canlı harita (mini harita, irtifa göstergesi, kayıtlı seferden canlı takip; çağrı kodu sefer numarasından türetilir, elle arama alanı yoktur), uçuş listem (alarm kurma dâhil), bildirimler (tek tek ya da topluca okundu; alt gezinmedeki okunmamış rozeti uygulama açıkken 30 sn'de bir yenilenir; sayı artarsa "Yeni bildirim var" banner'ı çıkar ve "Aç" bildirimler sekmesine götürür; ilk yüklemede, giriş/çıkışta, sayı aynı kalınca ya da azalınca çıkmaz), hesap (giriş/kayıt), yönetici için kullanıcı listesi ve alarm araçları. İstemci katmanı: `account`, `aircraft`, `alerts`, `flight`, `user_flights` API istemcileri. JWT `flutter_secure_storage` ile saklanır. Düz HTTP yalnızca debug yapılandırmasında ve yalnızca `10.0.2.2`, `localhost`, `127.0.0.1` için açıktır. Hedef platform Android'dir (`ios/` klasörü yok); `web/` klasörü yalnızca geliştirme sırasında tarayıcı önizlemesi içindir. Testler: 5 test dosyası, `flutter test` ile 26 test geçti (bölüm 10).
 
 ### 8.2 Fiyat alarmı ve bildirim sistemi
 
@@ -404,7 +404,7 @@ Betik çalışan API ve web'e karşı HTTP istekleri atar, sonuçları `docs/tes
 
 ### 10.2 Flutter testleri
 
-`mobile/test` altında 5 dosya (`aircraft_map`, `flight_api_client`, `notifications`, `user_flights`, `widget`). 19.12.2026'da temiz klonda `flutter test`: **23 test geçti**; `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı (kullanımdan kalkan `material.dart` üyeleri). O tarihte `flutter build apk --debug` AGP 9.1.0 ile ancak `--android-skip-build-dependency-validation` bayrağıyla geçiyordu; AGP 9.1.1'e yükseltildikten sonra (Flutter 3.50.2) bayraksız derleme başarılı, `flutter test` yine 23/23 geçti; Flutter × AGP tablosu bölüm 11'dedir.
+`mobile/test` altında 5 dosya (`aircraft_map`, `flight_api_client`, `notifications`, `user_flights`, `widget`). 19.12.2026'da temiz klonda `flutter test`: **23 test geçti**; `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı (kullanımdan kalkan `material.dart` üyeleri). O tarihte `flutter build apk --debug` AGP 9.1.0 ile ancak `--android-skip-build-dependency-validation` bayrağıyla geçiyordu; AGP 9.1.1'e yükseltildikten sonra (Flutter 3.50.2) bayraksız derleme başarılı, `flutter test` yine 23/23 geçti; Flutter × AGP tablosu bölüm 11'dedir. 27.12.2026'da `f554ac1` üzerinde `flutter test`: **26 test geçti** (yeni banner testleri `notifications` dosyasındadır); `flutter analyze`: hata yok, 16 bilgi düzeyi uyarı. 27.12.2026'da Pixel_8 emülatöründe `f554ac1` ile elle (adb ile sürülen, otomatik test olmayan) bir denemede banner, alarm kontrolünün yanıtından yaklaşık 7,6 sn sonra göründü ve kontrol tekrarlandığında yinelenmedi.
 
 ### 10.3 El ile test akışları
 
@@ -453,12 +453,12 @@ Temiz kurulum denetiminde bulunan eksikler: README'deki kurulum bölümü boştu
 6. **Fiyat ve alarm kapsamı.** Alarm yalnızca hedef fiyat türündedir ve yalnızca USD cinsindendir; "fiyat düşüşü" türü ve rota fiyat geçmişi ekranı yoktur. Tek aktarmasız seferler alınır.
 7. **Saat dilimi.** Kalkış/varış saatleri havalimanı yerel saati olarak (saat dilimi bilgisi olmadan) saklanır; "kalkışı geçti" kontrolü sunucunun yerel saatiyle yapılır.
 8. **Havayolu tablosu** 26 havayoluyla sınırlıdır.
-9. **Bildirim.** Yalnızca uygulama içi; telefona anlık bildirim (FCM) yok.
+9. **Bildirim.** Yalnızca uygulama içi; telefona anlık bildirim (FCM) yok. Mobildeki "Yeni bildirim var" banner'ı yalnızca uygulama açıkken çıkar; 30 sn'lik yenilemeye bağlı olduğu için gecikebilir.
 10. **Kullanıcı yönetimi.** Yönetici kullanıcıları yalnızca listeler; düzenleme/silme yok (kullanıcı silen bir uç nokta bulunmaz).
 11. **Aircraft tablosunun doldurulmaması.** `Aircraft` ve `Flights.AircraftId` şemada duruyor ama kodda doldurulmuyor.
 12. **Fiyat geçmişinin arayüzde gösterilmemesi.** Kontrol edilen fiyatlar `PriceHistory` tablosuna yazılıyor; rota için geçmiş ekranı ya da uç noktası yok.
 13. **Test ve altyapı.** .NET birim testi yok; Leaflet CDN'e bağımlı.
-14. **Flutter'ın yeni sürüm uyarıları.** Android derlemesi Gradle 9.3.1, AGP 9.1.1 ve Kotlin ile "desteği yakında düşecek" uyarıları veriyor; Flutter Gradle ≥ 9.5.0, AGP ≥ 9.3.1 ve Kotlin ≥ 2.4.20 öneriyor. Uyarılar derlemeyi durdurmuyor (bayraksız derleme ve 23 test geçiyor); teslim öncesi risk almamak için bu sürümlere yükseltilmedi.
+14. **Flutter'ın yeni sürüm uyarıları.** Android derlemesi Gradle 9.3.1, AGP 9.1.1 ve Kotlin ile "desteği yakında düşecek" uyarıları veriyor; Flutter Gradle ≥ 9.5.0, AGP ≥ 9.3.1 ve Kotlin ≥ 2.4.20 öneriyor. Uyarılar derlemeyi durdurmuyor (bayraksız derleme ve 26 test geçiyor); teslim öncesi risk almamak için bu sürümlere yükseltilmedi.
 
 ---
 
