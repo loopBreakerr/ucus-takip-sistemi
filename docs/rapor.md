@@ -33,7 +33,7 @@ Plan belgesi web odaklıdır; mobil uygulama ve fiyat alarmı proje kapsam belge
 | Uçuş arama (SerpApi) | Uygulandı | Varsayılan sağlayıcı simüledir; SerpApi ayarla açılır (bölüm 7) |
 | Hesap, giriş ve roller | Uygulandı | Web (çerez) ve API (JWT) |
 | Kişisel uçuş listesi | Uygulandı | Web, API ve mobil |
-| Canlı harita ve çağrı koduyla arama (ADSB.lol) | Kısmen | Canlı harita ve elle çağrı kodu araması web ve mobilde; mobilde arama tek seferliktir (bulunan uçağa gidilip ayrıntısı açılır), web'deki gibi sürekli takip modu yoktur; mobilde sürekli takip kayıtlı seferden yapılır |
+| Canlı harita ve çağrı koduyla arama (ADSB.lol) | Uygulandı | Canlı harita web ve mobilde; çağrı koduyla arama web ve mobilde, mobilde tek seferlik (bulunan uçağın ayrıntısı açılır, web'deki gibi sürekli takip modu yok; sürekli takip mobilde kayıtlı seferden) |
 | Kaydedilen seferin hava aracıyla eşleştirilip canlı takibi | Kısmen | Eşleştirme yalnızca sefer numarasından türetilen çağrı koduyla yapılır (bölüm 12) |
 | Fiyat alarmı: kullanıcı rota, tarih ve hedef fiyat belirler; sistem günde bir kez fiyatı kontrol eder | Kısmen | Rota ve tarih, alarmın bağlandığı listedeki **seferin** bilgisinden gelir; günlük kontrol vardır. Kullanıcı hikâyesindeki "hedef fiyat veya fiyat düşüşü" ifadesinden yalnızca "hedef fiyat" türü uygulanmıştır |
 | Bildirim (uygulama içi, web ve mobil) | Uygulandı | Mobilde telefona anlık bildirim (Firebase Cloud Messaging) depoda yok; kapsam belgesinde "zamana bağlı olarak eklenecektir" denmişti |
