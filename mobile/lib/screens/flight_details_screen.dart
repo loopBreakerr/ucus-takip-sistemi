@@ -50,7 +50,7 @@ class _FlightDetailsScreenState extends State<FlightDetailsScreen> {
         if (signedIn != true || !mounted) return;
         await _saveFlight();
       }
-      _showMessage('Sefer Uçuşlarım listene eklendi.');
+      _showMessage('Sefer Alarmlarım sekmesindeki takip listene eklendi.');
     } on UserFlightsApiException catch (error) {
       _showMessage(error.message);
     } finally {
@@ -153,7 +153,7 @@ class _FlightDetailsScreenState extends State<FlightDetailsScreen> {
                 FilledButton.icon(
                   onPressed: _saving ? null : _addToList,
                   icon: const Icon(Icons.bookmark_add_outlined),
-                  label: Text(_saving ? 'Ekleniyor…' : 'Uçuşlarıma ekle'),
+                  label: Text(_saving ? 'Ekleniyor…' : 'Seferi kaydet'),
                 ),
                 const SizedBox(height: 12),
                 Container(

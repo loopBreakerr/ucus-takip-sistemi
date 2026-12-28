@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/flight_notification.dart';
 import '../models/flight_search_response.dart';
 import '../services/alerts_api_client.dart';
+import '../theme/sky_palette.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({
@@ -57,66 +58,120 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final error = _error;
     final needsLogin = error?.statusCode == 401;
-    final hasUnread = _notifications.any((item) => !item.isRead);
+    final unread = _notifications.where((item) => !item.isRead).length;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bildirimler'),
-        actions: [
-          IconButton(
-            tooltip: 'Bildirimleri yenile',
-            onPressed: _busy || needsLogin ? null : _reload,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+      backgroundColor: SkyPalette.canvas,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              children: [
-                if (_busy) const LinearProgressIndicator(),
-                if (hasUnread)
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _reload(widget.api.readAll),
-                      icon: const Icon(Icons.done_all),
-                      label: const Text('Tümünü okundu say'),
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const CircleAvatar(
+                              backgroundColor: SkyPalette.tint,
+                              foregroundColor: SkyPalette.primary,
+                              child: Icon(Icons.notifications_outlined),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Bildirimler',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: SkyPalette.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            IconButton.filledTonal(
+                              tooltip: 'Hesabım',
+                              onPressed: widget.onSignIn,
+                              icon: const Icon(Icons.person_outline_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Bildirimleri yenile',
+                              onPressed: _busy || needsLogin ? null : _reload,
+                              icon: const Icon(Icons.refresh_rounded),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        if (_busy) const LinearProgressIndicator(),
+                        if (unread > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: SkyPalette.tint,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  '$unread okunmamış',
+                                  style: const TextStyle(
+                                    color: SkyPalette.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _reload(widget.api.readAll),
+                                  icon: const Icon(
+                                    Icons.done_all_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Tümünü okundu say'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (error != null)
+                          _notice(
+                            icon: needsLogin
+                                ? Icons.lock_outline_rounded
+                                : Icons.error_outline_rounded,
+                            title: needsLogin
+                                ? 'Bildirimlerini görmek için giriş yap'
+                                : 'Bildirimler yüklenemedi',
+                            message: needsLogin ? null : error.message,
+                            action: needsLogin ? 'Giriş yap' : 'Tekrar dene',
+                            onPressed: needsLogin ? widget.onSignIn : _reload,
+                          )
+                        else if (!_busy && _notifications.isEmpty)
+                          _notice(
+                            icon: Icons.notifications_none_rounded,
+                            title: 'Henüz bildirimin yok.',
+                            message: 'Bir fiyat alarmı hedefe ulaştığında bildirim burada görünür.',
+                          ),
+                      ],
                     ),
                   ),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(error.message),
-                    ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  sliver: SliverList.separated(
+                    itemCount: _notifications.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) =>
+                        _notificationCard(_notifications[index]),
                   ),
-                if (needsLogin)
-                  FilledButton(
-                    onPressed: widget.onSignIn,
-                    child: const Text('Giriş yap'),
-                  )
-                else ...[
-                  if (!_busy && error == null && _notifications.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Henüz bildirimin yok.'),
-                    ),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: _notifications.length,
-                      itemBuilder: (_, index) =>
-                          _notificationCard(_notifications[index]),
-                    ),
-                  ),
-                ],
+                ),
               ],
             ),
           ),
@@ -125,33 +180,86 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  Widget _notice({
+    required IconData icon,
+    required String title,
+    String? message,
+    String? action,
+    VoidCallback? onPressed,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _panel(Colors.white),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: SkyPalette.primary),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 4),
+            Text(message, style: const TextStyle(color: SkyPalette.muted)),
+          ],
+          if (action != null) ...[
+            const SizedBox(height: 8),
+            FilledButton.tonal(onPressed: onPressed, child: Text(action)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  BoxDecoration _panel(Color color) => BoxDecoration(
+    color: color,
+    borderRadius: BorderRadius.circular(20),
+    border: Border.all(color: SkyPalette.border),
+  );
+
   Widget _notificationCard(FlightNotification item) {
     final theme = Theme.of(context);
     return Card.outlined(
-      color: item.isRead ? null : theme.colorScheme.primaryContainer,
+      margin: EdgeInsets.zero,
+      color: item.isRead ? Colors.white : const Color(0xFFE7F5FD),
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: SkyPalette.border),
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: ListTile(
-        leading: Icon(
-          item.isRead
-              ? Icons.notifications_outlined
-              : Icons.notifications_active,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: CircleAvatar(
+          backgroundColor: item.isRead ? SkyPalette.canvas : Colors.white,
+          foregroundColor: item.isRead ? SkyPalette.muted : SkyPalette.primary,
+          child: Icon(
+            item.isRead
+                ? Icons.notifications_outlined
+                : Icons.notifications_active_outlined,
+          ),
         ),
         title: Text(
           item.message,
-          style: item.isRead
-              ? null
-              : const TextStyle(fontWeight: FontWeight.w600),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: SkyPalette.ink,
+            fontWeight: item.isRead ? FontWeight.w500 : FontWeight.w800,
+          ),
         ),
         subtitle: Text(
           '${displayDate(item.createdAt)} · ${displayTime(item.createdAt)}',
+          style: theme.textTheme.bodySmall?.copyWith(color: SkyPalette.muted),
         ),
         trailing: item.isRead
             ? null
-            : IconButton(
+            : IconButton.filledTonal(
                 tooltip: 'Okundu say',
                 onPressed: _busy
                     ? null
                     : () => _reload(() => widget.api.readNotification(item.id)),
-                icon: const Icon(Icons.done),
+                icon: const Icon(Icons.done_rounded, size: 18),
               ),
       ),
     );

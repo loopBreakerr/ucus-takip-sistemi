@@ -493,7 +493,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
 
-    await openTab(tester, 'Uçuşlarım');
+    await openTab(tester, 'Alarmlarım');
     expect(find.text('Uçuşların için giriş yap.'), findsOneWidget);
     expect(listCalls, 0);
     final mapCalls = mapRequests.length;
@@ -508,8 +508,8 @@ void main() {
     await tester.pumpAndSettle();
     await openTab(tester, 'Bilet Ara');
     expect(emptyResult.hitTestable(), findsOneWidget);
-    await openTab(tester, 'Uçuşlarım');
-    expect(find.textContaining('Listen boş.'), findsOneWidget);
+    await openTab(tester, 'Alarmlarım');
+    expect(find.text('Henüz kayıtlı sefer yok'), findsOneWidget);
     expect(listCalls, 1);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

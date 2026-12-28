@@ -206,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 aircraftApi: _aircraftApi,
                 tileProvider: widget.tileProvider,
                 onSignIn: _openAccount,
+                onOpenSearch: () => _select(_HomeTab.search),
               )
             else
               const SizedBox.shrink(),
@@ -289,9 +290,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: 'Bilet Ara',
                     ),
                     const NavigationDestination(
-                      icon: Icon(Icons.bookmarks_outlined),
-                      selectedIcon: Icon(Icons.bookmarks),
-                      label: 'Uçuşlarım',
+                      icon: Icon(Icons.notifications_active_outlined),
+                      selectedIcon: Icon(Icons.notifications_active_rounded),
+                      label: 'Alarmlarım',
                     ),
                     NavigationDestination(
                       icon: _notificationIcon(Icons.notifications_outlined),

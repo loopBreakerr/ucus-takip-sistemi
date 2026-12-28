@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/account_api_client.dart';
+import '../theme/sky_palette.dart';
 import 'admin_alerts_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -132,13 +133,22 @@ class _AccountScreenState extends State<AccountScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Hesabım')),
-        body: Center(
+        backgroundColor: SkyPalette.canvas,
+        appBar: AppBar(
+          backgroundColor: SkyPalette.canvas,
+          foregroundColor: SkyPalette.ink,
+          title: const Text(
+            'Hesabım',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          scrolledUnderElevation: 0,
+        ),
+        body: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: ListView(
-              padding: const EdgeInsets.all(24),
-              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
               children: [
                 if (_busy) const LinearProgressIndicator(),
                 if (!_restored || account != null) _feedback(context),
@@ -166,45 +176,56 @@ class _AccountScreenState extends State<AccountScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card.outlined(
-          margin: EdgeInsets.zero,
-          color: colors.surfaceContainerLowest,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: colors.outlineVariant),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: colors.primaryContainer,
-                  foregroundColor: colors.onPrimaryContainer,
-                  child: Icon(
-                    account.isAdmin
-                        ? Icons.admin_panel_settings_outlined
-                        : Icons.person_outline,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  account.isAdmin ? 'Yönetici paneli' : 'Hesap bilgileri',
-                  style: theme.textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 6),
-                Text(account.email, style: theme.textTheme.bodyMedium),
-                const SizedBox(height: 12),
-                _RoleBadge(account: account),
-              ],
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.bottomLeft,
+              end: Alignment.topRight,
+              colors: [Color(0xFF00486F), SkyPalette.primary],
             ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: SkyPalette.shadow,
+                blurRadius: 18,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CircleAvatar(
+                radius: 24,
+                backgroundColor: SkyPalette.tint,
+                foregroundColor: SkyPalette.primary,
+                child: Icon(Icons.person_outline_rounded, size: 26),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                account.isAdmin ? 'Yönetici paneli' : 'Hesap bilgileri',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(account.email, style: const TextStyle(color: Colors.white)),
+              const SizedBox(height: 12),
+              _RoleBadge(account: account),
+            ],
           ),
         ),
         if (account.isAdmin) ...[
           const SizedBox(height: 16),
           Card.outlined(
             margin: EdgeInsets.zero,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: SkyPalette.border),
+            ),
             child: ListTile(
               enabled: !_busy,
               onTap: _busy ? null : _openUsers,
@@ -217,6 +238,11 @@ class _AccountScreenState extends State<AccountScreen> {
           const SizedBox(height: 8),
           Card.outlined(
             margin: EdgeInsets.zero,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: SkyPalette.border),
+            ),
             child: ListTile(
               enabled: !_busy,
               onTap: _busy
@@ -235,7 +261,13 @@ class _AccountScreenState extends State<AccountScreen> {
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: _busy ? null : _logout,
-          icon: const Icon(Icons.logout),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: SkyPalette.primary,
+            side: const BorderSide(color: SkyPalette.border),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: const Icon(Icons.logout_rounded),
           label: const Text('Çıkış yap'),
         ),
       ],
@@ -299,16 +331,19 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Widget _buildForm(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final action = _registering ? 'Hesap oluştur' : 'Giriş yap';
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: SkyPalette.border),
+    );
 
     return Card(
       margin: EdgeInsets.zero,
-      color: colors.surfaceContainerLowest,
+      color: Colors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: colors.outlineVariant),
+        side: const BorderSide(color: SkyPalette.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -322,14 +357,18 @@ class _AccountScreenState extends State<AccountScreen> {
                   alignment: AlignmentDirectional.centerStart,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.primaryContainer,
+                      gradient: const LinearGradient(
+                        begin: Alignment.bottomLeft,
+                        end: Alignment.topRight,
+                        colors: [SkyPalette.primary, SkyPalette.bright],
+                      ),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Icon(
                         Icons.flight_takeoff_rounded,
-                        color: colors.onPrimaryContainer,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -338,21 +377,32 @@ class _AccountScreenState extends State<AccountScreen> {
                 Text(
                   _registering ? 'Hesabını oluştur' : 'Tekrar hoş geldin',
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    color: SkyPalette.ink,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   _registering
-                      ? 'E-posta adresin ve bir parola ile Uçuş Takip hesabı oluştur.'
-                      : 'Uçuş Takip hesabına e-posta adresinle giriş yap.',
+                      ? 'Uçuşlarını ve fiyat alarmlarını bir hesapta topla.'
+                      : 'Kayıtlı uçuşlarına ve fiyat alarmlarına eriş.',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
+                    color: SkyPalette.muted,
                   ),
                 ),
                 const SizedBox(height: 20),
                 SegmentedButton<bool>(
                   showSelectedIcon: false,
+                  style: ButtonStyle(
+                    side: const WidgetStatePropertyAll(
+                      BorderSide(color: SkyPalette.border),
+                    ),
+                    backgroundColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? SkyPalette.tint
+                          : Colors.white,
+                    ),
+                  ),
                   segments: const [
                     ButtonSegment(value: false, label: Text('Giriş yap')),
                     ButtonSegment(value: true, label: Text('Kayıt ol')),
@@ -370,9 +420,10 @@ class _AccountScreenState extends State<AccountScreen> {
                   decoration: InputDecoration(
                     labelText: 'E-posta',
                     prefixIcon: const Icon(Icons.alternate_email),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    filled: true,
+                    fillColor: SkyPalette.canvas,
+                    border: inputBorder,
+                    enabledBorder: inputBorder,
                   ),
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
@@ -396,9 +447,10 @@ class _AccountScreenState extends State<AccountScreen> {
                     helperText: _registering
                         ? 'En az 6 karakter ve 1 rakam'
                         : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    filled: true,
+                    fillColor: SkyPalette.canvas,
+                    border: inputBorder,
+                    enabledBorder: inputBorder,
                     suffixIcon: IconButton(
                       tooltip: _showPassword
                           ? 'Parolayı gizle'
@@ -439,6 +491,8 @@ class _AccountScreenState extends State<AccountScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _submit,
                   style: FilledButton.styleFrom(
+                    backgroundColor: SkyPalette.primary,
+                    foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(48),
                   ),
                   icon: Icon(

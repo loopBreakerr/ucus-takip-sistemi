@@ -66,10 +66,13 @@ void main() {
       ),
     );
 
-    final save = find.text('Uçuşlarıma ekle');
+    final save = find.text('Seferi kaydet');
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(find.text('Sefer Uçuşlarım listene eklendi.'), findsOneWidget);
+    expect(
+      find.text('Sefer Alarmlarım sekmesindeki takip listene eklendi.'),
+      findsOneWidget,
+    );
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('Sefer zaten listende.'), findsOneWidget);
@@ -79,7 +82,7 @@ void main() {
   testWidgets('Saves inline USD targets and preserves flight actions', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = const Size(360, 1024);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -192,11 +195,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final first = find.text('TK1865 · IST → FCO');
-    final second = find.text('LH123 · FRA → IST');
+    final first = find.text('IST → FCO');
+    final second = find.text('FRA → IST');
     expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(second).dy));
 
-    await tester.tap(find.text('Canlı takip et').first);
+    final track = find.text('Canlı takip et').first;
+    await tester.ensureVisible(track);
+    await tester.pumpAndSettle();
+    await tester.tap(track);
     await tester.pumpAndSettle();
     expect(find.text('TK1865'), findsOneWidget);
     expect(find.byKey(const ValueKey('4ba001')), findsOneWidget);
@@ -241,15 +247,25 @@ void main() {
 
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('Hedef fiyat · 40.25 USD'), findsOneWidget);
+    expect(find.text('40.25 USD'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Aktif'));
+    await tester.pumpAndSettle();
+    expect(second, findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Tümü'));
+    await tester.pumpAndSettle();
     expect(firstTarget, findsNothing);
     expect(secondTarget, findsOneWidget);
-    await tester.tap(find.byTooltip('Alarmı kaldır'));
+    final removeAlert = find.byTooltip('Alarmı kaldır');
+    await tester.ensureVisible(removeAlert);
     await tester.pumpAndSettle();
-    expect(find.text('Hedef fiyat · 40.25 USD'), findsNothing);
+    await tester.tap(removeAlert);
+    await tester.pumpAndSettle();
+    expect(find.text('40.25 USD'), findsNothing);
     expect(firstTarget, findsOneWidget);
 
     final delete = find.byTooltip('TK1865 seferini sil');
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
     await tester.tap(delete);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Vazgeç'));

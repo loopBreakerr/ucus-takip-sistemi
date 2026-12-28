@@ -7,9 +7,21 @@ import '../models/user_flight.dart';
 import '../services/aircraft_api_client.dart';
 import '../services/alerts_api_client.dart';
 import '../services/user_flights_api_client.dart';
+import '../theme/sky_palette.dart';
 import '../widgets/price_input.dart';
 import 'account_screen.dart';
 import 'aircraft_map_screen.dart';
+
+enum _AlertFilter {
+  all('Tümü'),
+  active('Aktif'),
+  triggered('Tetiklenen'),
+  unconfigured('Alarmsız');
+
+  const _AlertFilter(this.label);
+
+  final String label;
+}
 
 class UserFlightsScreen extends StatefulWidget {
   const UserFlightsScreen({
@@ -19,6 +31,7 @@ class UserFlightsScreen extends StatefulWidget {
     this.aircraftApi,
     this.tileProvider,
     this.onSignIn,
+    this.onOpenSearch,
   });
 
   final UserFlightsApiClient? api;
@@ -26,6 +39,7 @@ class UserFlightsScreen extends StatefulWidget {
   final AircraftApiClient? aircraftApi;
   final TileProvider? tileProvider;
   final VoidCallback? onSignIn;
+  final VoidCallback? onOpenSearch;
 
   @override
   State<UserFlightsScreen> createState() => _UserFlightsScreenState();
@@ -37,6 +51,7 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
   List<UserFlight> _flights = [];
   Map<int, PriceAlert> _alerts = {};
   bool _alertsLoaded = false;
+  _AlertFilter _filter = _AlertFilter.all;
   bool _busy = false;
   UserFlightsApiException? _error;
 
@@ -86,7 +101,13 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
     setState(() => _alertsLoaded = false);
     final flights = await _api.list();
     if (!mounted) return;
-    setState(() => _flights = flights);
+    setState(() {
+      _flights = flights;
+      if (flights.isEmpty) {
+        _alerts = {};
+        _alertsLoaded = true;
+      }
+    });
     if (flights.isNotEmpty) await _loadAlerts();
   });
 
@@ -111,7 +132,7 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
       final alert = await _alertsApi.createPriceAlert(flight.id, price);
       if (!mounted) return;
       setState(() => _alerts[flight.id] = alert);
-      // Kurma yanıtında son fiyat yok; liste web'deki gibi yeniden okunur.
+      // Kurma yanıtında son fiyat yok; güncel listeyi tekrar yükle.
       await _loadAlerts();
     } on AlertsApiException catch (error) {
       if (error.statusCode == 409) await _loadAlerts();
@@ -173,7 +194,7 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
 
   String _schedule(DateTime time) => time.year == 1
       ? 'Saat bilgisi yok'
-      : '${displayDate(time)} · ${displayTime(time)}';
+      : '${MaterialLocalizations.of(context).formatShortDate(time)} · ${displayTime(time)}';
 
   void _track(UserFlight flight) {
     Navigator.of(context).push<void>(
@@ -187,132 +208,470 @@ class _UserFlightsScreenState extends State<UserFlightsScreen> {
     );
   }
 
+  static const _sunInk = Color(0xFF805000);
+  static const _sunFill = Color(0xFFFFF3D8);
+
   Widget _flightCard(UserFlight flight) {
+    final theme = Theme.of(context);
     final price = flight.price;
-    final currency = flight.currency;
     final alert = _alertsLoaded ? _alerts[flight.id] : null;
+    final status = switch (alert) {
+      PriceAlert(isTriggered: true) => 'Hedefe ulaştı',
+      PriceAlert(isActive: true) => 'Aktif',
+      PriceAlert() => 'Pasif',
+      null => null,
+    };
     return Card.outlined(
       key: ValueKey(flight.id),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ListTile(
-            title: Text(
-              '${flight.flightNumber} · ${flight.from} → ${flight.to}',
-            ),
-            subtitle: Text(
-              [
-                if (flight.airline.isNotEmpty) flight.airline,
-                'Kalkış · ${_schedule(flight.departureTime)}',
-                'Varış · ${_schedule(flight.arrivalTime)}',
-                if (price != null)
-                  [price.toStringAsFixed(2), ?currency].join(' '),
-              ].join('\n'),
-            ),
-            trailing: IconButton(
-              tooltip: '${flight.flightNumber} seferini sil',
-              onPressed: _busy ? null : () => _delete(flight),
-              icon: const Icon(Icons.delete_outline),
-            ),
-          ),
-          if (alert != null)
-            ListTile(
-              leading: Icon(
-                alert.isTriggered
-                    ? Icons.notifications_active
-                    : Icons.price_change_outlined,
-              ),
-              title: Text(
-                'Hedef fiyat · ${alert.targetPrice.toStringAsFixed(2)} USD',
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    !alert.isActive
-                        ? 'Pasif'
-                        : alert.isTriggered
-                        ? 'Tetiklendi'
-                        : 'Aktif',
+      margin: EdgeInsets.zero,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: SkyPalette.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const CircleAvatar(
+                  backgroundColor: SkyPalette.tint,
+                  foregroundColor: SkyPalette.primary,
+                  child: Icon(Icons.flight_takeoff_rounded, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${flight.from} → ${flight.to}',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: SkyPalette.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        [
+                          flight.flightNumber,
+                          if (flight.airline.isNotEmpty) flight.airline,
+                        ].join(' · '),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: SkyPalette.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(alert.lastPriceText),
+                ),
+                IconButton(
+                  tooltip: '${flight.flightNumber} seferini sil',
+                  onPressed: _busy ? null : () => _delete(flight),
+                  color: SkyPalette.muted,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Kalkış · ${_schedule(flight.departureTime)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: SkyPalette.muted,
+              ),
+            ),
+            Text(
+              'Varış · ${_schedule(flight.arrivalTime)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: SkyPalette.muted,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [SkyPalette.tint, _sunFill],
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  _priceColumn(
+                    'Kaydedilen fiyat',
+                    price == null
+                        ? '—'
+                        : [
+                            price.toStringAsFixed(2),
+                            ?flight.currency,
+                          ].join(' '),
+                    SkyPalette.primary,
+                  ),
+                  if (alert != null)
+                    _priceColumn(
+                      'Hedef fiyat',
+                      '${alert.targetPrice.toStringAsFixed(2)} ${alert.currency}',
+                      _sunInk,
+                    ),
                 ],
               ),
-              trailing: IconButton(
-                tooltip: 'Alarmı kaldır',
-                onPressed: _busy ? null : () => _deleteAlert(alert),
-                icon: const Icon(Icons.notifications_off_outlined),
+            ),
+            if (alert != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text(
+                  alert.lastPriceText,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: SkyPalette.muted,
+                  ),
+                ),
               ),
-            ),
-          if (_alertsLoaded && alert?.isActive != true)
-            _TargetPriceForm(
-              enabled: !_busy,
-              onSubmit: (price) => _createAlert(flight, price),
-            ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8, bottom: 4),
-              child: TextButton.icon(
-                onPressed: _busy ? null : () => _track(flight),
-                icon: const Icon(Icons.my_location),
-                label: const Text('Canlı takip et'),
+            if (_alertsLoaded && alert?.isActive != true) ...[
+              const SizedBox(height: 12),
+              _TargetPriceForm(
+                enabled: !_busy,
+                onSubmit: (price) => _createAlert(flight, price),
               ),
+            ],
+            const SizedBox(height: 6),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                if (alert != null && status != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: const ShapeDecoration(
+                          shape: StadiumBorder(),
+                          color: _sunFill,
+                        ),
+                        child: Text(
+                          status,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: _sunInk,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Alarmı kaldır',
+                        onPressed: _busy ? null : () => _deleteAlert(alert),
+                        color: _sunInk,
+                        icon: const Icon(
+                          Icons.notifications_off_outlined,
+                          size: 19,
+                        ),
+                      ),
+                    ],
+                  ),
+                TextButton.icon(
+                  onPressed: _busy ? null : () => _track(flight),
+                  icon: const Icon(Icons.my_location_rounded, size: 17),
+                  label: const Text('Canlı takip et'),
+                ),
+              ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _priceColumn(String label, String value, Color color) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelMedium?.copyWith(color: SkyPalette.muted),
+        ),
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _metric({
+    required String label,
+    required int value,
+    required IconData icon,
+    required Color background,
+    required Color ink,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(icon, size: 19, color: ink),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(color: ink),
+              ),
+              Text(
+                '$value',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: SkyPalette.ink,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
+  Widget _notice({
+    required String title,
+    required String message,
+    String? actionLabel,
+    VoidCallback? onPressed,
+  }) {
+    final theme = Theme.of(context);
+    return Card.outlined(
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: SkyPalette.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: SkyPalette.ink,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: SkyPalette.muted,
+                ),
+              ),
+            ),
+            if (actionLabel != null && onPressed != null) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                onPressed: onPressed,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                iconAlignment: IconAlignment.end,
+                label: Text(actionLabel),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _matchesFilter(UserFlight flight) {
+    final alert = _alerts[flight.id];
+    return switch (_filter) {
+      _AlertFilter.all => true,
+      _AlertFilter.active => alert?.isActive == true,
+      _AlertFilter.triggered => alert?.isTriggered == true,
+      _AlertFilter.unconfigured => alert == null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final error = _error;
     final needsLogin = error?.statusCode == 401;
+    final flights = (_alertsLoaded ? _flights.where(_matchesFilter) : _flights)
+        .toList();
+    final alarms = _alerts.values;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Uçuşlarım'),
-        actions: [
-          IconButton(
-            tooltip: 'Listeyi yenile',
-            onPressed: _busy || needsLogin ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+      backgroundColor: SkyPalette.canvas,
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              children: [
-                if (_busy) const LinearProgressIndicator(),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  sliver: SliverToBoxAdapter(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Semantics(liveRegion: true, child: Text(error.message)),
-                        if (needsLogin)
-                          FilledButton(
-                            onPressed: widget.onSignIn ?? _signIn,
-                            child: const Text('Giriş yap'),
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: _sunFill,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.notifications_active_outlined,
+                                color: _sunInk,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Alarmlarım',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: SkyPalette.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            if (widget.onSignIn case final openAccount?)
+                              IconButton.filledTonal(
+                                onPressed: openAccount,
+                                tooltip: 'Hesabım',
+                                icon: const Icon(Icons.person_outline_rounded),
+                              ),
+                            IconButton(
+                              tooltip: 'Listeyi yenile',
+                              onPressed: _busy || needsLogin ? null : _load,
+                              icon: const Icon(Icons.refresh_rounded),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        if (_busy) const LinearProgressIndicator(),
+                        if (error != null) ...[
+                          _notice(
+                            title: needsLogin
+                                ? 'Alarmlarını görmek için giriş yap'
+                                : 'İşlem tamamlanamadı',
+                            message: error.message,
+                            actionLabel: needsLogin ? 'Giriş yap' : null,
+                            onPressed: needsLogin
+                                ? widget.onSignIn ?? _signIn
+                                : null,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (_alertsLoaded) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _metric(
+                                  label: 'Aktif alarm',
+                                  value: alarms
+                                      .where((alert) => alert.isActive)
+                                      .length,
+                                  icon: Icons.notifications_active_outlined,
+                                  background: SkyPalette.tint,
+                                  ink: SkyPalette.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _metric(
+                                  label: 'Hedefe ulaştı',
+                                  value: alarms
+                                      .where((alert) => alert.isTriggered)
+                                      .length,
+                                  icon: Icons.price_change_outlined,
+                                  background: _sunFill,
+                                  ink: _sunInk,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        if (_flights.isNotEmpty) ...[
+                          Text(
+                            'Takip listesi',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: SkyPalette.ink,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (_alertsLoaded)
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                for (final filter in _AlertFilter.values)
+                                  ChoiceChip(
+                                    label: Text(filter.label),
+                                    selected: _filter == filter,
+                                    onSelected: (selected) {
+                                      if (selected) {
+                                        setState(() => _filter = filter);
+                                      }
+                                    },
+                                  ),
+                              ],
+                            ),
+                        ],
+                        if (!_busy && error == null && _flights.isEmpty)
+                          _notice(
+                            title: 'Henüz kayıtlı sefer yok',
+                            message: 'Bilet Ara’dan bir sefer kaydet, ardından burada hedef fiyatını belirle.',
+                            actionLabel: 'Bilet Ara',
+                            onPressed: widget.onOpenSearch,
+                          ),
+                        if (!_busy && _flights.isNotEmpty && flights.isEmpty)
+                          _notice(
+                            title: 'Bu filtrede sefer yok',
+                            message: 'Tüm kayıtlı seferlerini takip listesinde görebilirsin.',
+                            actionLabel: 'Tümünü göster',
+                            onPressed: () =>
+                                setState(() => _filter = _AlertFilter.all),
                           ),
                       ],
                     ),
                   ),
-                if (!_busy && error == null && _flights.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Listen boş. Arama sonuçlarındaki sefer detayından uçuş ekleyebilirsin.',
-                    ),
-                  ),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _flights.length,
-                    itemBuilder: (_, index) => _flightCard(_flights[index]),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  sliver: SliverList.separated(
+                    itemCount: flights.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (_, index) => _flightCard(flights[index]),
+                    findItemIndexCallback: (key) {
+                      final index = flights.indexWhere(
+                        (flight) => ValueKey(flight.id) == key,
+                      );
+                      return index < 0 ? null : index;
+                    },
                   ),
                 ),
               ],
@@ -348,26 +707,27 @@ class _TargetPriceFormState extends State<_TargetPriceForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            PriceInput(
-              label: 'Hedef fiyat',
-              enabled: widget.enabled,
-              onSaved: (price) => _price = price,
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          PriceInput(
+            label: 'Hedef fiyat',
+            enabled: widget.enabled,
+            onSaved: (price) => _price = price,
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: widget.enabled ? _submit : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFFE2A1),
+              foregroundColor: const Color(0xFF704400),
             ),
-            const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              onPressed: widget.enabled ? _submit : null,
-              icon: const Icon(Icons.add_alert_outlined),
-              label: const Text('Alarm kur'),
-            ),
-          ],
-        ),
+            icon: const Icon(Icons.add_alert_outlined),
+            label: const Text('Alarm kur'),
+          ),
+        ],
       ),
     );
   }

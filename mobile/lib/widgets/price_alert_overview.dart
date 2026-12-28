@@ -116,8 +116,8 @@ class _PriceAlertOverviewState extends State<PriceAlertOverview> {
                   .toList();
               if (active.isEmpty) {
                 return _status(
-                  'Kaydettiğin bir sefer için Uçuşlarım’dan hedef fiyat belirleyebilirsin.',
-                  'Uçuşlarımı aç',
+                  'Kaydettiğin bir sefer için Alarmlarım’dan hedef fiyat belirleyebilirsin.',
+                  'Alarmlarımı aç',
                   widget.onOpenSaved,
                 );
               }
